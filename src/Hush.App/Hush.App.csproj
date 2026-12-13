@@ -5,6 +5,11 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>Hush</AssemblyName>
     <RootNamespace>Hush.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Memory budget is 50 MB: see docs/spikes/03-bar.md -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
   </PropertyGroup>
 
   <ItemGroup>
