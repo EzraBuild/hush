@@ -9,13 +9,15 @@ Updated 13 December 2026.
 - CI (build with warnings as errors, format check, unit tests) and `scripts/merge`.
 - Spike 1, detection: go. The privacy registry no longer updates on Windows 11 25H2, so Hush reads Core Audio sessions (mic) and the Media Foundation sensor monitor (camera) instead. Both are live, event-driven and name the app. [spikes/01-detection.md](spikes/01-detection.md)
 - Spike 2, mute: go. Mute takes 0.8 to 6.2 ms; outside unmutes are undone in under 7 ms; new or returning mics are muted in about 2 ms. Hush mutes all mics by default. "Talking while muted" can't work with a hardware mute, so it's out of v1. [spikes/02-mute.md](spikes/02-mute.md)
+- Spike 3, bar: go. Hidden from screen captures (0 vs 3,160 pixels). With software rendering the bar uses 12.9 MB in Task Manager (GPU rendering: 78.8 MB). Windows' fullscreen signal misses browser fullscreen, so Hush uses its own rule. [spikes/03-bar.md](spikes/03-bar.md)
 
 ## Not done
-- Risk spike #4 (always-on-top), then the v1 build (#5 to #14).
+- The v1 build (#5 to #14).
 
 ## Risks
 - Detection in real Zoom, Teams, Discord, Slack and WhatsApp calls is not yet tested live (the method doesn't depend on the app; covered in the test matrix).
 - A real Bluetooth profile switch and a real voice reaching each app while muted are not yet tested (simulated with a device disable and re-enable).
+- Not yet tested live: clicking the bar keeps focus on the meeting window; exclusive-fullscreen games; PowerPoint desktop slideshows.
 
 ## What Ezra must do himself
 - Nothing yet.
