@@ -23,6 +23,11 @@ switch (cmd)
     case "meter": Meter(int.Parse(args[1])); break;
     case "notify": Notify(int.Parse(args[1])); break;
     case "sessions": Sessions(); break;
+    case "setdefault": MuteTests.SetDefault(args[1]); Console.WriteLine($"{T()} default set to {args[1]}"); break;
+    case "defaults": { var en = CA.Enumerator(); foreach (var r in new[] { ERole.Console, ERole.Multimedia, ERole.Communications }) { var dd = CA.DefaultCapture(en, r); Console.WriteLine($"{r,-15} {(dd is null ? "(none)" : CA.Id(dd) + "  " + CA.Name(dd))}"); } break; }
+    case "visible": ((IPolicyConfig)new PolicyConfigClient()).SetEndpointVisibility(args[1], short.Parse(args[2])); Console.WriteLine($"{T()} visibility {args[2]} for {args[1]}"); break;
+    case "guard": MuteTests.Guard(int.Parse(args[1]), T); break;
+    case "follow": MuteTests.Follow(int.Parse(args[1]), T); break;
     case "ident": foreach (var f in args.Skip(1)) Ident.Print(f); break;
     case "live": { var m = new MicSessionWatcher(T); m.Start(); var c = new CameraWatcher(T); c.Start(); Console.WriteLine($"{T()} live watch started"); Thread.Sleep(int.Parse(args[1]) * 1000); c.Stop(); break; }
     case "camera": { var c = new CameraWatcher(T); c.Start(); Console.WriteLine($"{T()} camera monitor started"); Thread.Sleep(int.Parse(args[1]) * 1000); c.Stop(); break; }
@@ -127,7 +132,7 @@ unsafe void Capture(int seconds)
     Marshal.ThrowExceptionForHR(client.Start());
     Console.WriteLine($"{T()} capture started ({channels} ch, {bits}-bit)");
     var end = DateTime.Now.AddSeconds(seconds);
-    double sumSq = 0; long n = 0; bool sawSilentFlag = false;
+    double sumSq = 0; long n = 0; bool sawSilentFlag = false; long nonZero = 0; float maxAbs = 0;
     var nextPrint = DateTime.Now.AddMilliseconds(500);
     while (DateTime.Now < end)
     {
@@ -139,7 +144,7 @@ unsafe void Capture(int seconds)
             if (bits == 32 && (flags & 0x2) == 0)
             {
                 var f = (float*)data;
-                for (var i = 0; i < frames * channels; i++) { sumSq += f[i] * f[i]; n++; }
+                for (var i = 0; i < frames * channels; i++) { sumSq += f[i] * f[i]; n++; if (f[i] != 0f) nonZero++; maxAbs = Math.Max(maxAbs, Math.Abs(f[i])); }
             }
             else n += frames * channels;
             cap.ReleaseBuffer(frames);
@@ -149,8 +154,8 @@ unsafe void Capture(int seconds)
             var rms = n > 0 ? Math.Sqrt(sumSq / n) : 0;
             meter.GetPeakValue(out var peak);
             vol.GetMute(out var muted);
-            Console.WriteLine($"{T()} muted={muted,-5} rms={rms:F5} silentFlag={sawSilentFlag,-5} meterPeak={peak:F4}");
-            sumSq = 0; n = 0; sawSilentFlag = false;
+            Console.WriteLine($"{T()} muted={muted,-5} samples={n,-6} nonZero={nonZero,-6} maxAbs={maxAbs:E2} silentFlag={sawSilentFlag,-5} meterPeak={peak:F4}");
+            sumSq = 0; n = 0; sawSilentFlag = false; nonZero = 0; maxAbs = 0;
             nextPrint = DateTime.Now.AddMilliseconds(500);
         }
     }
