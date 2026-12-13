@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Logic with no UI: detection, mute state, calendar. Unit-tested. -->
+    <RootNamespace>Hush.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Hush.Tests" />
+  </ItemGroup>
+
+</Project>
