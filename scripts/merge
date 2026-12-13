@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Merge a pull request once every check on it has passed.
+#
+#   scripts/merge          merge the PR for the current branch
+#   scripts/merge 12       merge PR #12
+#
+# Waits for all checks (fails fast on the first red one), squash-merges,
+# deletes the remote branch, switches to main, pulls and deletes the local branch.
+# Hush does not deploy to Vercel, so there is no Vercel build to wait for.
+set -euo pipefail
+
+pr="${1:-}"
+if [ -z "$pr" ]; then
+  pr="$(gh pr view --json number --jq .number)"
+fi
+
+branch="$(gh pr view "$pr" --json headRefName --jq .headRefName)"
+state="$(gh pr view "$pr" --json state --jq .state)"
+if [ "$state" != "OPEN" ]; then
+  echo "PR #$pr is $state, nothing to merge." >&2
+  exit 1
+fi
+
+# Checks can take a few seconds to appear after a push.
+echo "Waiting for checks on #$pr ($branch) to start..."
+for _ in $(seq 1 30); do
+  if [ "$(gh pr view "$pr" --json statusCheckRollup --jq '.statusCheckRollup | length')" -gt 0 ]; then
+    break
+  fi
+  sleep 5
+done
+if [ "$(gh pr view "$pr" --json statusCheckRollup --jq '.statusCheckRollup | length')" -eq 0 ]; then
+  echo "No checks reported on #$pr after 150 s. Refusing to merge without checks." >&2
+  exit 1
+fi
+
+echo "Waiting for every check to pass..."
+gh pr checks "$pr" --watch --fail-fast --interval 10
+
+echo "All checks passed. Squash-merging #$pr..."
+gh pr merge "$pr" --squash --delete-branch
+
+git switch main
+git pull --ff-only
+if git show-ref --verify --quiet "refs/heads/$branch"; then
+  git branch -D "$branch"
+fi
+echo "Merged #$pr. On main at $(git rev-parse --short HEAD)."
