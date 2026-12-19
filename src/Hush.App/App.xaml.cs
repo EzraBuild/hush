@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using Hush.App.Bar;
 using Hush.App.Native;
 using Hush.Core;
 using Hush.Core.Audio;
@@ -9,6 +10,7 @@ using Hush.Core.Detection;
 using Hush.Core.Diagnostics;
 using Hush.Core.Mute;
 using Hush.Core.Presentation;
+using Hush.Core.Settings;
 using Microsoft.Win32;
 
 namespace Hush.App;
@@ -23,10 +25,12 @@ public partial class App : Application
     private HotkeyManager? _hotkeys;
     private PushToTalkHook? _pushToTalk;
     private TrayIcon? _tray;
+    private BarController? _bar;
+    private readonly SettingsStore _store = new();
+    private AppSettings _settings = new();
     private LiveSnapshot _live = LiveSnapshot.Empty;
     private MuteView _mic = new(MicStatus.NoMic, null, new MuteSettings(), []);
     private Hotkey? _toggleKey;
-    private bool _sendAppShortcut;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -34,6 +38,15 @@ public partial class App : Application
 
         // A small bar doesn't need the GPU, and software rendering saves ~65 MB (docs/spikes/03-bar.md).
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+
+        // Dev tool: Hush.exe --render-bar <folder> draws the real bar in every state to PNG, then exits.
+        var render = Array.IndexOf(e.Args, "--render-bar");
+        if (render >= 0)
+        {
+            BarRenderer.RenderAll(render + 1 < e.Args.Length ? e.Args[render + 1] : "bar-screenshots");
+            Shutdown();
+            return;
+        }
 
         _instance = SingleInstance.TryClaim(() => Dispatcher.BeginInvoke(OnSecondLaunch));
         if (_instance is null)
@@ -50,11 +63,19 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (_, args) => Log.Error("Unhandled error", args.ExceptionObject as Exception);
 
         Log.Info($"{AppInfo.Name} {AppInfo.Version} starting");
-        var settings = new MuteSettings();
+        _settings = _store.Load();
         _audio = new AudioThread();
         _detection = new DetectionService(_audio);
-        _mute = new MuteService(_audio, settings);
+        _detection.SetIgnoredApps(_settings.IgnoredApps);
+        _mute = new MuteService(_audio, _settings.Mute);
         _tray = new TrayIcon(BuildMenu, OnTrayActivate);
+        if (_store.LoadProblem is not null)
+        {
+            _tray.Notify("Settings reset", _store.LoadProblem);
+        }
+
+        _bar = new BarController(_mute, DisplayName);
+        _bar.Placed += placement => UpdateSettings(s => s with { Placement = placement });
 
         _detection.Changed += snapshot =>
         {
@@ -67,14 +88,16 @@ public partial class App : Application
 
         _detection.Start();
         _mute.Start();
-        RegisterKeys(Hotkey.DefaultToggle, settings);
+        RegisterKeys();
+        _bar.Apply(_settings, _toggleKey?.ToString());
 
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         UpdateTray();
     }
 
-    private void RegisterKeys(Hotkey wanted, MuteSettings settings)
+    private void RegisterKeys()
     {
+        var wanted = Hotkey.Parse(_settings.MuteKey) ?? Hotkey.DefaultToggle;
         _hotkeys ??= new HotkeyManager();
         var problem = _hotkeys.RegisterToggle(wanted, OnTogglePressed);
         if (problem is null)
@@ -102,16 +125,17 @@ public partial class App : Application
 
         _pushToTalk?.Dispose();
         _pushToTalk = null;
-        if (settings.Mode != MuteMode.Toggle)
+        if (_settings.Mode != MuteMode.Toggle)
         {
-            _pushToTalk = new PushToTalkHook(Hotkey.DefaultPushToTalk, t => _mute?.KeyDown(t), t => _mute?.KeyUp(t));
+            var push = Hotkey.Parse(_settings.PushKey) ?? Hotkey.DefaultPushToTalk;
+            _pushToTalk = new PushToTalkHook(push, t => _mute?.KeyDown(t), t => _mute?.KeyUp(t));
         }
     }
 
     private void OnTogglePressed(long pressedAt)
     {
         _mute?.Toggle(pressedAt);
-        if (_sendAppShortcut)
+        if (_settings.PressAppShortcut)
         {
             _ = AppShortcuts.PressAsync();
         }
@@ -122,12 +146,14 @@ public partial class App : Application
         _live = snapshot;
         RefreshMeetingHints();
         UpdateTray();
+        _bar?.Update(_live, _mic.Status);
     }
 
     private void OnMicChanged(MuteView view)
     {
         _mic = view;
         UpdateTray();
+        _bar?.Update(_live, _mic.Status);
     }
 
     private void OnMuteNotice(MuteNotice notice)
@@ -193,7 +219,13 @@ public partial class App : Application
         [
             new TrayMenuItem($"{MicLine()} · {StatusText.Describe(_live, DisplayName, DateTimeOffset.Now)}", Enabled: false),
             muteItem,
-            new TrayMenuItem("Also press the app's own mute key (experimental)", () => _sendAppShortcut = !_sendAppShortcut, Checked: _sendAppShortcut),
+            TrayMenuItem.Line,
+            new TrayMenuItem("Always show the bar", () => UpdateSettings(s => s with { AlwaysShowBar = !s.AlwaysShowBar }), Checked: _settings.AlwaysShowBar),
+            new TrayMenuItem("Hide the bar in fullscreen apps", () => UpdateSettings(s => s with { HideInFullscreen = !s.HideInFullscreen }), Checked: _settings.HideInFullscreen),
+            new TrayMenuItem("Hide the bar from screen shares", () => UpdateSettings(s => s with { HideFromScreenShare = !s.HideFromScreenShare }), Checked: _settings.HideFromScreenShare),
+            new TrayMenuItem("Click-through bar", () => UpdateSettings(s => s with { ClickThrough = !s.ClickThrough }), Checked: _settings.ClickThrough),
+            new TrayMenuItem("Also press the app's own mute key (experimental)", () => UpdateSettings(s => s with { PressAppShortcut = !s.PressAppShortcut }), Checked: _settings.PressAppShortcut),
+            new TrayMenuItem("Reset bar position", () => UpdateSettings(s => s with { Placement = null })),
             TrayMenuItem.Line,
             new TrayMenuItem("Open log folder", () => OpenFolder(Log.Folder)),
             TrayMenuItem.Line,
@@ -201,10 +233,19 @@ public partial class App : Application
         ];
     }
 
-    private void OnTrayActivate()
+    /// <summary>Left click or Enter on the tray icon: show the bar for a few seconds.</summary>
+    private void OnTrayActivate() => _bar?.Peek();
+
+    /// <summary>Change, save and apply settings in one place.</summary>
+    private void UpdateSettings(Func<AppSettings, AppSettings> change)
     {
-        // The bar arrives in issue #7; until then, show the status as a notification.
-        _tray?.Notify($"Hush · {MicLine()}", StatusText.Describe(_live, DisplayName, DateTimeOffset.Now));
+        _settings = change(_settings);
+        if (!_store.Save(_settings))
+        {
+            _tray?.Notify("Settings not saved", "Hush couldn't write its settings file. The change works until Hush restarts.");
+        }
+
+        _bar?.Apply(_settings, _toggleKey?.ToString());
     }
 
     private void OnSecondLaunch() => _tray?.Notify("Hush is already running", "Find it in the notification area.");
@@ -243,6 +284,7 @@ public partial class App : Application
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _pushToTalk?.Dispose();
         _hotkeys?.Dispose();
+        _bar?.Dispose();
         _tray?.Dispose();
         _mute?.Dispose();
         _detection?.Dispose();
