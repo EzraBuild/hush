@@ -7,13 +7,18 @@
     <RootNamespace>Hush.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Memory budget is 50 MB: see docs/spikes/03-bar.md -->
-    <InvariantGlobalization>true</InvariantGlobalization>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <UseSystemResourceKeys>true</UseSystemResourceKeys>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Hush.Core\Hush.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Geist and Geist Mono (SIL Open Font License, see Fonts/OFL.txt) -->
+    <Resource Include="Fonts\*.ttf" />
+    <None Include="Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

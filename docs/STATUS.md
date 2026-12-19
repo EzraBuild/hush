@@ -12,16 +12,18 @@ Updated 13 December 2026.
 - Spike 3, bar: go. Hidden from screen captures (0 vs 3,160 pixels). With software rendering the bar uses 12.9 MB in Task Manager (GPU rendering: 78.8 MB). Windows' fullscreen signal misses browser fullscreen, so Hush uses its own rule. [spikes/03-bar.md](spikes/03-bar.md)
 - #5 App shell and detection: tray icon, one instance, live mic and camera detection by event, names (Teams, WhatsApp, Slack, Zoom, Discord, browsers, "Meet in Chrome"), call timer with a 5 s grace, rebuild after sleep. Idle: 13.5 MB in Task Manager, 0.000% CPU.
 - #6 Global mute: Ctrl+Alt+Shift+M mutes every mic (or the default only); falls back to a free key if taken; keeps you muted if something else unmutes; follows device changes; push-to-talk and push-to-mute; optional app shortcut (Zoom, Teams, Meet, Slack). Key to mute in a call: 3.2 ms (budget 30 ms).
+- #7 Floating bar: LIVE/MUTED, apps, camera, level meter, call timer; top centre, drag and snap, remembers its spot per monitor; hidden outside calls, in fullscreen apps and from screen shares (all optional); click-through; dark and light. Settings saved to %APPDATA%\Hush\settings.json. Screenshots in docs/screenshots. In a call: ~23 MB in Task Manager, 0.2-0.6% CPU while live; 0.00% outside calls.
 
 ## Not done
-- The v1 build (#7 to #14).
+- The v1 build (#8 to #14).
 
 ## Risks
 - The first mute after the mic has been idle for a while can take ~48 ms on this laptop's Intel mic: the device waking, measured outside Hush too. In a call the mic is awake and the key takes ~3 ms.
 - Win+Shift+A, Win+Alt+K, Ctrl+Alt+M and Win+Alt+M are already taken on a stock Windows 11 25H2 PC; the default is Ctrl+Alt+Shift+M.
 - Detection in real Zoom, Teams, Discord, Slack and WhatsApp calls is not yet tested live (the method doesn't depend on the app; covered in the test matrix).
 - A real Bluetooth profile switch and a real voice reaching each app while muted are not yet tested (simulated with a device disable and re-enable).
-- Not yet tested live: clicking the bar keeps focus on the meeting window; exclusive-fullscreen games; PowerPoint desktop slideshows.
+- Not yet tested live: clicking the bar keeps focus on the meeting window; dragging and snapping by hand; a second monitor and DPI other than 100% (this PC has one 100% monitor); exclusive-fullscreen games; PowerPoint desktop slideshows.
+- Private bytes are ~50 MB in a call (Task Manager memory ~23 MB). The budget is measured as Task Manager memory.
 
 ## What Ezra must do himself
 - Nothing yet.
