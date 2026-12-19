@@ -53,6 +53,7 @@
     </Style>
   </UserControl.Resources>
 
+  <Grid>
   <Border x:Name="Root" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Hair}" BorderThickness="1" Height="36">
     <StackPanel Orientation="Horizontal">
 
@@ -102,4 +103,7 @@
 
     </StackPanel>
   </Border>
+  <!-- Pulses when the mute changes. -->
+  <Border x:Name="FlashRing" BorderBrush="{DynamicResource Accent}" BorderThickness="2" Opacity="0" IsHitTestVisible="False" />
+  </Grid>
 </UserControl>

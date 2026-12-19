@@ -16,7 +16,7 @@ internal sealed class FullscreenWatcher : IDisposable
 
     private readonly Func<IntPtr> _barWindow;
     private readonly Func<IntPtr> _barMonitor;
-    private readonly Native.WinEventProc _onForeground;
+    private readonly Win32.WinEventProc _onForeground;
     private readonly System.Windows.Threading.DispatcherTimer _recheck = new() { Interval = TimeSpan.FromSeconds(1) };
     private IntPtr _foregroundHook;
     private bool _fullscreen;
@@ -46,7 +46,7 @@ internal sealed class FullscreenWatcher : IDisposable
             return;
         }
 
-        _foregroundHook = Native.SetWinEventHook(EventSystemForeground, EventSystemForeground, IntPtr.Zero, _onForeground, 0, 0, OutOfContext | SkipOwnProcess);
+        _foregroundHook = Win32.SetWinEventHook(EventSystemForeground, EventSystemForeground, IntPtr.Zero, _onForeground, 0, 0, OutOfContext | SkipOwnProcess);
         _recheck.Start();
         OnForeground();
     }
@@ -55,7 +55,7 @@ internal sealed class FullscreenWatcher : IDisposable
     {
         if (_foregroundHook != IntPtr.Zero)
         {
-            Native.UnhookWinEvent(_foregroundHook);
+            Win32.UnhookWinEvent(_foregroundHook);
             _foregroundHook = IntPtr.Zero;
         }
 
@@ -71,24 +71,24 @@ internal sealed class FullscreenWatcher : IDisposable
 
     private void Evaluate()
     {
-        var fg = Native.GetForegroundWindow();
-        Native.SHQueryUserNotificationState(out var state);
+        var fg = Win32.GetForegroundWindow();
+        Win32.SHQueryUserNotificationState(out var state);
         if (fg == IntPtr.Zero)
         {
             Set(state is 3 or 4);
             return;
         }
 
-        var monitor = Native.MonitorFromWindow(fg, 2);
-        var info = Native.Info(monitor);
-        Native.GetWindowRect(fg, out var r);
+        var monitor = Win32.MonitorFromWindow(fg, 2);
+        var info = Win32.Info(monitor);
+        Win32.GetWindowRect(fg, out var r);
         var cls = new StringBuilder(256);
-        Native.GetClassName(fg, cls, cls.Capacity);
+        Win32.GetClassName(fg, cls, cls.Capacity);
         var isFullscreen = FullscreenRule.IsFullscreen(
             state,
             new ScreenRect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top),
             new ScreenRect(info.Monitor.Left, info.Monitor.Top, info.Monitor.Right - info.Monitor.Left, info.Monitor.Bottom - info.Monitor.Top),
-            Native.IsZoomed(fg),
+            Win32.IsZoomed(fg),
             cls.ToString(),
             fg == _barWindow());
 
@@ -96,7 +96,7 @@ internal sealed class FullscreenWatcher : IDisposable
         var result = isFullscreen && (state is 2 or 3 or 4 || monitor == _barMonitor());
         if (result != _fullscreen)
         {
-            Hush.Core.Diagnostics.Log.Info($"Fullscreen {(result ? "in front" : "gone")}: state={state} class={cls} rect={r.Left},{r.Top},{r.Right},{r.Bottom} maximized={Native.IsZoomed(fg)}");
+            Hush.Core.Diagnostics.Log.Info($"Fullscreen {(result ? "in front" : "gone")}: state={state} class={cls} rect={r.Left},{r.Top},{r.Right},{r.Bottom} maximized={Win32.IsZoomed(fg)}");
         }
 
         Set(result);

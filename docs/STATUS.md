@@ -13,9 +13,10 @@ Updated 13 December 2026.
 - #5 App shell and detection: tray icon, one instance, live mic and camera detection by event, names (Teams, WhatsApp, Slack, Zoom, Discord, browsers, "Meet in Chrome"), call timer with a 5 s grace, rebuild after sleep. Idle: 13.5 MB in Task Manager, 0.000% CPU.
 - #6 Global mute: Ctrl+Alt+Shift+M mutes every mic (or the default only); falls back to a free key if taken; keeps you muted if something else unmutes; follows device changes; push-to-talk and push-to-mute; optional app shortcut (Zoom, Teams, Meet, Slack). Key to mute in a call: 3.2 ms (budget 30 ms).
 - #7 Floating bar: LIVE/MUTED, apps, camera, level meter, call timer; top centre, drag and snap, remembers its spot per monitor; hidden outside calls, in fullscreen apps and from screen shares (all optional); click-through; dark and light. Settings saved to %APPDATA%\Hush\settings.json. Screenshots in docs/screenshots. In a call: ~23 MB in Task Manager, 0.2-0.6% CPU while live; 0.00% outside calls.
+- #8 Feedback: quiet mute/unmute sounds made in code (no audio files), the bar pulses on every change and peeks outside calls, "Kept you muted" on the bar when something unmutes you, optional red border on every screen while the camera is on (hidden from screen shares). "Talking while muted" is out (spike 2).
 
 ## Not done
-- The v1 build (#8 to #14).
+- The v1 build (#9 to #14).
 
 ## Risks
 - The first mute after the mic has been idle for a while can take ~48 ms on this laptop's Intel mic: the device waking, measured outside Hush too. In a call the mic is awake and the key takes ~3 ms.

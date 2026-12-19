@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace Hush.App.Bar;
 
 /// <summary>Win32 calls the bar needs.</summary>
-internal static class Native
+internal static class Win32
 {
     [StructLayout(LayoutKind.Sequential)]
     public struct Point(int x, int y)

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Hush.App.Bar;
+using Hush.App.Feedback;
 using Hush.App.Native;
 using Hush.Core;
 using Hush.Core.Audio;
@@ -26,6 +27,9 @@ public partial class App : Application
     private PushToTalkHook? _pushToTalk;
     private TrayIcon? _tray;
     private BarController? _bar;
+    private Sounds? _sounds;
+    private readonly CameraBorder _cameraBorder = new();
+    private MicStatus? _lastStatus;
     private readonly SettingsStore _store = new();
     private AppSettings _settings = new();
     private LiveSnapshot _live = LiveSnapshot.Empty;
@@ -75,6 +79,8 @@ public partial class App : Application
         }
 
         _bar = new BarController(_mute, DisplayName);
+        _sounds = new Sounds();
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         _bar.Placed += placement => UpdateSettings(s => s with { Placement = placement });
 
         _detection.Changed += snapshot =>
@@ -147,6 +153,7 @@ public partial class App : Application
         RefreshMeetingHints();
         UpdateTray();
         _bar?.Update(_live, _mic.Status);
+        UpdateCameraBorder();
     }
 
     private void OnMicChanged(MuteView view)
@@ -154,6 +161,22 @@ public partial class App : Application
         _mic = view;
         UpdateTray();
         _bar?.Update(_live, _mic.Status);
+
+        // Feedback on every real change between live and muted (not on the first reading at startup).
+        var changed = _lastStatus is not null && _lastStatus != view.Status && view.Status != MicStatus.NoMic && _lastStatus != MicStatus.NoMic;
+        _lastStatus = view.Status;
+        if (changed)
+        {
+            if (_settings.Sounds)
+            {
+                _sounds?.Play(view.Status == MicStatus.Muted);
+            }
+
+            if (_settings.Flash)
+            {
+                _bar?.Flash();
+            }
+        }
     }
 
     private void OnMuteNotice(MuteNotice notice)
@@ -161,9 +184,11 @@ public partial class App : Application
         switch (notice)
         {
             case MuteNotice.ReMuted:
+                _bar?.Notice("Kept you muted");
                 _tray?.Notify("Hush kept you muted", $"Something unmuted your mic, so Hush muted it again. Press {_toggleKey?.ToString() ?? "the mute key"} to talk.");
                 break;
             case MuteNotice.UnmutedElsewhere:
+                _bar?.Notice("Unmuted outside Hush");
                 _tray?.Notify("You're live", "Your mic was unmuted outside Hush.");
                 break;
         }
@@ -223,6 +248,9 @@ public partial class App : Application
             new TrayMenuItem("Always show the bar", () => UpdateSettings(s => s with { AlwaysShowBar = !s.AlwaysShowBar }), Checked: _settings.AlwaysShowBar),
             new TrayMenuItem("Hide the bar in fullscreen apps", () => UpdateSettings(s => s with { HideInFullscreen = !s.HideInFullscreen }), Checked: _settings.HideInFullscreen),
             new TrayMenuItem("Hide the bar from screen shares", () => UpdateSettings(s => s with { HideFromScreenShare = !s.HideFromScreenShare }), Checked: _settings.HideFromScreenShare),
+            new TrayMenuItem("Sound on mute and unmute", () => UpdateSettings(s => s with { Sounds = !s.Sounds }), Checked: _settings.Sounds),
+            new TrayMenuItem("Flash the bar on mute and unmute", () => UpdateSettings(s => s with { Flash = !s.Flash }), Checked: _settings.Flash),
+            new TrayMenuItem("Red screen border while the camera is on", () => UpdateSettings(s => s with { CameraBorder = !s.CameraBorder }), Checked: _settings.CameraBorder),
             new TrayMenuItem("Click-through bar", () => UpdateSettings(s => s with { ClickThrough = !s.ClickThrough }), Checked: _settings.ClickThrough),
             new TrayMenuItem("Also press the app's own mute key (experimental)", () => UpdateSettings(s => s with { PressAppShortcut = !s.PressAppShortcut }), Checked: _settings.PressAppShortcut),
             new TrayMenuItem("Reset bar position", () => UpdateSettings(s => s with { Placement = null })),
@@ -246,7 +274,22 @@ public partial class App : Application
         }
 
         _bar?.Apply(_settings, _toggleKey?.ToString());
+        UpdateCameraBorder();
     }
+
+    private void UpdateCameraBorder()
+    {
+        if (_settings.CameraBorder && _live.CameraInUse)
+        {
+            _cameraBorder.Show();
+        }
+        else
+        {
+            _cameraBorder.Hide();
+        }
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(_cameraBorder.Refresh);
 
     private void OnSecondLaunch() => _tray?.Notify("Hush is already running", "Find it in the notification area.");
 
@@ -282,6 +325,9 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        _cameraBorder.Dispose();
+        _sounds?.Dispose();
         _pushToTalk?.Dispose();
         _hotkeys?.Dispose();
         _bar?.Dispose();
