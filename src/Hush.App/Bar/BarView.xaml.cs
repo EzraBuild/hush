@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using Hush.Core.Presentation;
 
@@ -40,6 +41,7 @@ public partial class BarView : UserControl
         StatusButton.IsEnabled = state.Tone != BarTone.NoMic;
 
         AppsText.Text = state.Apps;
+        AppsText.SetResourceReference(TextBlock.ForegroundProperty, "Text");
         CameraSegment.Visibility = state.CameraOn ? Visibility.Visible : Visibility.Collapsed;
         CameraText.Text = state.CameraLabel;
         MeterSegment.Visibility = _live && state.InCall ? Visibility.Visible : Visibility.Collapsed;
@@ -49,6 +51,25 @@ public partial class BarView : UserControl
         // Screen readers: the status button speaks the whole state, and changes are announced.
         AutomationProperties.SetName(StatusButton, state.Spoken);
         AutomationProperties.SetName(this, "Hush bar");
+    }
+
+    /// <summary>Two quick pulses of the outline. Brief, so software rendering costs nothing lasting.</summary>
+    public void Flash()
+    {
+        var pulse = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(700) };
+        pulse.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(60))));
+        pulse.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(300))));
+        pulse.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(380))));
+        pulse.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(700))));
+        FlashRing.BeginAnimation(OpacityProperty, pulse);
+    }
+
+    /// <summary>A short message in place of the app names, e.g. "Kept you muted".</summary>
+    public void ShowNotice(string text)
+    {
+        AppsText.Text = text;
+        AppsText.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+        AutomationProperties.SetName(StatusButton, text);
     }
 
     public void SetTimer(string timer)

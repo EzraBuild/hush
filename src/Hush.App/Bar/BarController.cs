@@ -26,6 +26,8 @@ internal sealed class BarController : IDisposable
     private bool _readingLevel;
     private DateTimeOffset _peekUntil;
     private readonly DispatcherTimer _peekEnd = new() { Interval = TimeSpan.FromSeconds(6) };
+    private readonly DispatcherTimer _noticeEnd = new() { Interval = TimeSpan.FromSeconds(4) };
+    private string? _notice;
 
     public BarController(MuteService mute, Func<AppUse, string> displayName)
     {
@@ -42,6 +44,12 @@ internal sealed class BarController : IDisposable
             {
                 _window.View.SetTimer(StatusText.Clock(DateTimeOffset.Now - start));
             }
+        };
+        _noticeEnd.Tick += (_, _) =>
+        {
+            _noticeEnd.Stop();
+            _notice = null;
+            Render();
         };
         _peekEnd.Tick += (_, _) =>
         {
@@ -67,10 +75,34 @@ internal sealed class BarController : IDisposable
         UpdateVisibility();
     }
 
-    /// <summary>Show the bar for a few seconds even outside a call (tray click, or a mute change).</summary>
-    public void Peek()
+    /// <summary>Pulse the bar (and show it for a moment if it's hidden), e.g. after the mute changed.</summary>
+    public void Flash()
     {
-        _peekUntil = DateTimeOffset.Now + _peekEnd.Interval;
+        if (!_window.IsVisible)
+        {
+            Peek(TimeSpan.FromSeconds(2.5));
+        }
+
+        _window.View.Flash();
+    }
+
+    /// <summary>Show a short message on the bar for a few seconds.</summary>
+    public void Notice(string text)
+    {
+        _notice = text;
+        _window.View.ShowNotice(text);
+        _noticeEnd.Stop();
+        _noticeEnd.Start();
+        Flash();
+    }
+
+    /// <summary>Show the bar for a few seconds even outside a call (tray click, or a mute change).</summary>
+    public void Peek() => Peek(TimeSpan.FromSeconds(6));
+
+    private void Peek(TimeSpan duration)
+    {
+        _peekEnd.Interval = duration;
+        _peekUntil = DateTimeOffset.Now + duration;
         _peekEnd.Stop();
         _peekEnd.Start();
         UpdateVisibility();
@@ -88,6 +120,10 @@ internal sealed class BarController : IDisposable
     {
         var state = BarState.Compute(_live, _mic, _displayName, DateTimeOffset.Now);
         _window.View.Render(state, _muteKey);
+        if (_notice is not null)
+        {
+            _window.View.ShowNotice(_notice);
+        }
     }
 
     private void UpdateVisibility()
@@ -177,6 +213,7 @@ internal sealed class BarController : IDisposable
         _clock.Stop();
         _meter.Stop();
         _peekEnd.Stop();
+        _noticeEnd.Stop();
         _fullscreen.Dispose();
         _window.Close();
     }

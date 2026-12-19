@@ -23,8 +23,8 @@ internal sealed class BarWindow : Window
     private IntPtr _hwnd;
     private bool _dragging;
     private bool _moved;
-    private Native.Point _dragStartCursor;
-    private Native.Rect _dragStartWindow;
+    private Win32.Point _dragStartCursor;
+    private Win32.Rect _dragStartWindow;
     private bool _clickThrough;
     private bool _hideFromCapture = true;
     private BarPlacement? _placement;
@@ -86,12 +86,12 @@ internal sealed class BarWindow : Window
     {
         if (_hwnd != IntPtr.Zero && IsVisible)
         {
-            Native.SetWindowPos(_hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+            Win32.SetWindowPos(_hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
         }
     }
 
     /// <summary>The monitor the bar is on (MONITORINFOEX device name), for the fullscreen check.</summary>
-    public IntPtr Monitor => _hwnd == IntPtr.Zero ? IntPtr.Zero : Native.MonitorFromWindow(_hwnd, 2);
+    public IntPtr Monitor => _hwnd == IntPtr.Zero ? IntPtr.Zero : Win32.MonitorFromWindow(_hwnd, 2);
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
@@ -99,23 +99,23 @@ internal sealed class BarWindow : Window
 
         // Square corners and no accent border on Windows 11.
         var square = 1; // DWMWCP_DONOTROUND
-        Native.DwmSetWindowAttribute(_hwnd, 33, ref square, sizeof(int));
+        Win32.DwmSetWindowAttribute(_hwnd, 33, ref square, sizeof(int));
         var noBorder = unchecked((int)0xFFFFFFFE); // DWMWA_COLOR_NONE
-        Native.DwmSetWindowAttribute(_hwnd, 34, ref noBorder, sizeof(int));
+        Win32.DwmSetWindowAttribute(_hwnd, 34, ref noBorder, sizeof(int));
         ApplyStyles();
     }
 
     private void ApplyStyles()
     {
-        var ex = Native.GetWindowLong(_hwnd, GwlExStyle) | WsExToolWindow | WsExNoActivate;
+        var ex = Win32.GetWindowLong(_hwnd, GwlExStyle) | WsExToolWindow | WsExNoActivate;
         ex = _clickThrough ? ex | WsExTransparent | WsExLayered : ex & ~WsExTransparent & ~WsExLayered;
-        Native.SetWindowLong(_hwnd, GwlExStyle, ex);
+        Win32.SetWindowLong(_hwnd, GwlExStyle, ex);
         if (_clickThrough)
         {
-            Native.SetLayeredWindowAttributes(_hwnd, 0, 255, 0x2 /* LWA_ALPHA */);
+            Win32.SetLayeredWindowAttributes(_hwnd, 0, 255, 0x2 /* LWA_ALPHA */);
         }
 
-        if (!Native.SetWindowDisplayAffinity(_hwnd, _hideFromCapture ? 0x11u /* WDA_EXCLUDEFROMCAPTURE */ : 0u))
+        if (!Win32.SetWindowDisplayAffinity(_hwnd, _hideFromCapture ? 0x11u /* WDA_EXCLUDEFROMCAPTURE */ : 0u))
         {
             Log.Warn($"Couldn't set screen-share visibility (error {Marshal.GetLastWin32Error()})");
         }
@@ -129,15 +129,15 @@ internal sealed class BarWindow : Window
             return;
         }
 
-        var monitor = FindMonitor(_placement?.Monitor) ?? Native.MonitorFromPoint(new Native.Point(0, 0), 1);
+        var monitor = FindMonitor(_placement?.Monitor) ?? Win32.MonitorFromPoint(new Win32.Point(0, 0), 1);
         var (work, scale) = WorkArea(monitor);
         var (w, h) = (ActualWidth, ActualHeight);
         var (x, y) = _placement is null
             ? (work.Left + ((work.Width - w) / 2), work.Top + BarGeometry.Margin)
             : BarGeometry.FromFraction(_placement.X, _placement.Y, w, h, work);
-        Native.SetWindowPos(_hwnd, HwndTopmost, (int)Math.Round(x * scale), (int)Math.Round(y * scale), 0, 0, SwpNoSize | SwpNoActivate);
-        Native.GetWindowRect(_hwnd, out var placed);
-        Log.Info($"Bar placed at {placed.Left},{placed.Top} {placed.Right - placed.Left}x{placed.Bottom - placed.Top} px on {Native.MonitorName(monitor)} (scale {scale:F2})");
+        Win32.SetWindowPos(_hwnd, HwndTopmost, (int)Math.Round(x * scale), (int)Math.Round(y * scale), 0, 0, SwpNoSize | SwpNoActivate);
+        Win32.GetWindowRect(_hwnd, out var placed);
+        Log.Info($"Bar placed at {placed.Left},{placed.Top} {placed.Right - placed.Left}x{placed.Bottom - placed.Top} px on {Win32.MonitorName(monitor)} (scale {scale:F2})");
     }
 
     private void OnMouseDown(object sender, MouseButtonEventArgs e)
@@ -148,8 +148,8 @@ internal sealed class BarWindow : Window
             return;
         }
 
-        Native.GetCursorPos(out _dragStartCursor);
-        Native.GetWindowRect(_hwnd, out _dragStartWindow);
+        Win32.GetCursorPos(out _dragStartCursor);
+        Win32.GetWindowRect(_hwnd, out _dragStartWindow);
         _dragging = true;
         _moved = false;
         CaptureMouse();
@@ -163,7 +163,7 @@ internal sealed class BarWindow : Window
             return;
         }
 
-        Native.GetCursorPos(out var now);
+        Win32.GetCursorPos(out var now);
         var dx = now.X - _dragStartCursor.X;
         var dy = now.Y - _dragStartCursor.Y;
         if (!_moved && Math.Abs(dx) + Math.Abs(dy) < 3)
@@ -172,7 +172,7 @@ internal sealed class BarWindow : Window
         }
 
         _moved = true;
-        Native.SetWindowPos(_hwnd, IntPtr.Zero, _dragStartWindow.Left + dx, _dragStartWindow.Top + dy, 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate);
+        Win32.SetWindowPos(_hwnd, IntPtr.Zero, _dragStartWindow.Left + dx, _dragStartWindow.Top + dy, 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate);
     }
 
     private void OnMouseUp(object sender, MouseButtonEventArgs e)
@@ -190,15 +190,15 @@ internal sealed class BarWindow : Window
         }
 
         // Snap on the monitor the bar was dropped on, then remember the spot as fractions of that monitor.
-        var monitor = Native.MonitorFromWindow(_hwnd, 2);
+        var monitor = Win32.MonitorFromWindow(_hwnd, 2);
         var (work, scale) = WorkArea(monitor);
-        Native.GetWindowRect(_hwnd, out var r);
+        Win32.GetWindowRect(_hwnd, out var r);
         var w = (r.Right - r.Left) / scale;
         var h = (r.Bottom - r.Top) / scale;
         var (x, y) = BarGeometry.Snap(r.Left / scale, r.Top / scale, w, h, work);
-        Native.SetWindowPos(_hwnd, HwndTopmost, (int)Math.Round(x * scale), (int)Math.Round(y * scale), 0, 0, SwpNoSize | SwpNoActivate);
+        Win32.SetWindowPos(_hwnd, HwndTopmost, (int)Math.Round(x * scale), (int)Math.Round(y * scale), 0, 0, SwpNoSize | SwpNoActivate);
         var (fx, fy) = BarGeometry.ToFraction(x, y, w, h, work);
-        _placement = new BarPlacement(Native.MonitorName(monitor), fx, fy);
+        _placement = new BarPlacement(Win32.MonitorName(monitor), fx, fy);
         Placed?.Invoke(_placement);
     }
 
@@ -222,8 +222,8 @@ internal sealed class BarWindow : Window
     /// <summary>A monitor's work area in DIPs, and its scale (DIP to pixel).</summary>
     private static (ScreenRect Work, double Scale) WorkArea(IntPtr monitor)
     {
-        var info = Native.Info(monitor);
-        Native.GetDpiForMonitor(monitor, 0, out var dpi, out _);
+        var info = Win32.Info(monitor);
+        Win32.GetDpiForMonitor(monitor, 0, out var dpi, out _);
         var scale = (dpi == 0 ? 96 : dpi) / 96.0;
         var w = info.Work;
         return (new ScreenRect(w.Left / scale, w.Top / scale, (w.Right - w.Left) / scale, (w.Bottom - w.Top) / scale), scale);
@@ -237,9 +237,9 @@ internal sealed class BarWindow : Window
         }
 
         IntPtr? found = null;
-        Native.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (m, _, _, _) =>
+        Win32.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (m, _, _, _) =>
         {
-            if (Native.MonitorName(m) == name)
+            if (Win32.MonitorName(m) == name)
             {
                 found = m;
                 return false;
