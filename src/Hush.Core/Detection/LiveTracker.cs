@@ -1,8 +1,14 @@
 namespace Hush.Core.Detection;
 
 /// <summary>An app using the mic or the camera right now.</summary>
-/// <remarks><paramref name="Exe"/> lets the UI spot browsers, where the meeting is in a tab.</remarks>
-public sealed record AppUse(string Name, string? Exe, IReadOnlyList<string> Devices, DateTimeOffset Since);
+/// <remarks>
+/// <paramref name="Exe"/> lets the UI spot browsers, where the meeting is in a tab. <see cref="DeviceIds"/>
+/// are Core Audio endpoint IDs for mics (empty for cameras), so mute state can be judged per mic in use.
+/// </remarks>
+public sealed record AppUse(string Name, string? Exe, IReadOnlyList<string> Devices, DateTimeOffset Since)
+{
+    public IReadOnlyList<string> DeviceIds { get; init; } = [];
+}
 
 /// <summary>What the bar shows: who is using the mic and camera, and how long the call has lasted.</summary>
 public sealed record LiveSnapshot(
@@ -16,6 +22,9 @@ public sealed record LiveSnapshot(
     public bool MicInUse => Mic.Count > 0;
 
     public bool CameraInUse => Camera.Count > 0;
+
+    /// <summary>Endpoint IDs of every mic an app is recording from right now.</summary>
+    public IReadOnlySet<string> MicDeviceIdsInUse => Mic.SelectMany(a => a.DeviceIds).ToHashSet(StringComparer.Ordinal);
 }
 
 /// <summary>One capture session reported by Core Audio.</summary>
@@ -117,7 +126,10 @@ public sealed class LiveTracker
                 g.First().Session.AppName,
                 g.Select(m => m.Session.Exe).FirstOrDefault(e => e is not null),
                 g.Select(m => m.Session.DeviceName).Distinct().OrderBy(d => d, StringComparer.Ordinal).ToList(),
-                g.Min(m => m.ActiveSince!.Value)))
+                g.Min(m => m.ActiveSince!.Value))
+            {
+                DeviceIds = g.Select(m => m.Session.DeviceId).Distinct().OrderBy(d => d, StringComparer.Ordinal).ToList(),
+            })
             .OrderBy(a => a.Since).ThenBy(a => a.Name, StringComparer.Ordinal)
             .ToList();
 
