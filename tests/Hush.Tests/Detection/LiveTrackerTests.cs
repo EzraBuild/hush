@@ -61,6 +61,8 @@ public class LiveTrackerTests
         _tracker.Upsert(Mic("s2", "Teams", true, "Mic B"));
         var teams = Assert.Single(_tracker.Snapshot().Mic);
         Assert.Equal(["Mic A", "Mic B"], teams.Devices);
+        Assert.Equal(["Mic A-id", "Mic B-id"], teams.DeviceIds);
+        Assert.Equal(new HashSet<string> { "Mic A-id", "Mic B-id" }, _tracker.Snapshot().MicDeviceIdsInUse);
         Assert.Equal(_now - TimeSpan.FromSeconds(1), teams.Since);
     }
 
