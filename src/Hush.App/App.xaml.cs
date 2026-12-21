@@ -6,6 +6,7 @@ using Hush.App.Bar;
 using Hush.App.Feedback;
 using Hush.App.Native;
 using Hush.App.Settings;
+using Hush.App.Update;
 using Hush.Core;
 using Hush.Core.Audio;
 using Hush.Core.Calendar;
@@ -37,6 +38,7 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
     private CalendarService? _calendar;
     private LensoWatcher? _lenso;
+    private Updater? _updater;
     private CalendarState _calendarState = CalendarState.Disconnected;
     private Meeting? _nextMeeting;
     private readonly HashSet<string> _reminded = new(StringComparer.Ordinal);
@@ -67,6 +69,15 @@ public partial class App : Application
             var folder = render + 1 < e.Args.Length ? e.Args[render + 1] : "bar-screenshots";
             BarRenderer.RenderAll(folder);
             BarRenderer.RenderSettings(folder, Resources);
+            Shutdown();
+            return;
+        }
+
+        // Dev tool: Hush.exe --render-icon <file.ico> writes the app icon.
+        var icon = Array.IndexOf(e.Args, "--render-icon");
+        if (icon >= 0)
+        {
+            AppIcon.WriteIco(icon + 1 < e.Args.Length ? e.Args[icon + 1] : "hush.ico");
             Shutdown();
             return;
         }
@@ -148,6 +159,16 @@ public partial class App : Application
         _mute.Start();
         _calendar.Start();
         _lenso.Start();
+
+        _updater = new Updater();
+        _updater.Checked += (status, show) => Dispatcher.BeginInvoke(() =>
+        {
+            if (show)
+            {
+                _tray?.Notify(status.ReadyVersion is null ? "Updates" : "Update ready", status.Message, status.ReadyVersion is null ? null : () => _updater?.RestartToUpdate());
+            }
+        });
+        _updater.Start(_settings.CheckForUpdates);
         RegisterMuteKey(fallBack: true);
         RegisterPushKey();
         _bar.Apply(_settings, _toggleKey?.ToString());
@@ -395,6 +416,9 @@ public partial class App : Application
             .. MeetingItems(),
             TrayMenuItem.Line,
             new TrayMenuItem("Settings…", OpenSettings),
+            _updater?.ReadyVersion is { } ready
+                ? new TrayMenuItem($"Restart to update to {ready}", () => _updater?.RestartToUpdate())
+                : new TrayMenuItem("Check for updates", () => _ = _updater?.CheckAsync(manual: true)),
             new TrayMenuItem("Open log folder", () => OpenFolder(Log.Folder)),
             TrayMenuItem.Line,
             new TrayMenuItem("Quit Hush", Quit),
@@ -463,6 +487,11 @@ public partial class App : Application
         if (_settings.StartWithWindows != old.StartWithWindows && !_startup.Set(_settings.StartWithWindows, ExePath))
         {
             _settingsWindow?.ShowSaveProblem("Windows didn't let Hush change its startup setting.");
+        }
+
+        if (_settings.CheckForUpdates != old.CheckForUpdates)
+        {
+            _updater?.Start(_settings.CheckForUpdates);
         }
 
         if (_settings.Theme != old.Theme)
@@ -543,6 +572,8 @@ public partial class App : Application
         _meetingTick.Stop();
         _calendar?.Dispose();
         _lenso?.Dispose();
+        _updater?.ApplyOnExit();
+        _updater?.Dispose();
         _settingsWindow?.Close();
         _cameraBorder.Dispose();
         _sounds?.Dispose();
