@@ -5,6 +5,7 @@ using System.Windows.Media;
 using Hush.App.Bar;
 using Hush.App.Feedback;
 using Hush.App.Native;
+using Hush.App.Settings;
 using Hush.Core;
 using Hush.Core.Audio;
 using Hush.Core.Detection;
@@ -19,6 +20,9 @@ namespace Hush.App;
 public partial class App : Application
 {
     private readonly Dictionary<string, string?> _meetingByExe = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SettingsStore _store = new();
+    private readonly StartupRegistration _startup = new();
+    private readonly CameraBorder _cameraBorder = new();
     private SingleInstance? _instance;
     private AudioThread? _audio;
     private DetectionService? _detection;
@@ -28,13 +32,18 @@ public partial class App : Application
     private TrayIcon? _tray;
     private BarController? _bar;
     private Sounds? _sounds;
-    private readonly CameraBorder _cameraBorder = new();
-    private MicStatus? _lastStatus;
-    private readonly SettingsStore _store = new();
+    private SettingsWindow? _settingsWindow;
     private AppSettings _settings = new();
     private LiveSnapshot _live = LiveSnapshot.Empty;
     private MuteView _mic = new(MicStatus.NoMic, null, new MuteSettings(), []);
+    private MicStatus? _lastStatus;
     private Hotkey? _toggleKey;
+
+    private static string ExePath => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Hush.exe");
+
+    /// <summary>True when running from the installed location (Velopack: %LOCALAPPDATA%\Hush\current), not a dev build.</summary>
+    private static bool IsInstalled =>
+        ExePath.StartsWith(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Hush"), StringComparison.OrdinalIgnoreCase);
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -47,12 +56,28 @@ public partial class App : Application
         var render = Array.IndexOf(e.Args, "--render-bar");
         if (render >= 0)
         {
-            BarRenderer.RenderAll(render + 1 < e.Args.Length ? e.Args[render + 1] : "bar-screenshots");
+            var folder = render + 1 < e.Args.Length ? e.Args[render + 1] : "bar-screenshots";
+            BarRenderer.RenderAll(folder);
+            BarRenderer.RenderSettings(folder, Resources);
             Shutdown();
             return;
         }
 
-        _instance = SingleInstance.TryClaim(() => Dispatcher.BeginInvoke(OnSecondLaunch));
+        // Hush.exe --quit: ask the running Hush to quit cleanly (used by the installer too).
+        if (e.Args.Contains("--quit"))
+        {
+            SingleInstance.AskRunningToQuit();
+            Shutdown();
+            return;
+        }
+
+        _instance = SingleInstance.TryClaim(
+            () => Dispatcher.BeginInvoke(OpenSettings),
+            () => Dispatcher.BeginInvoke(() =>
+            {
+                Log.Info("Asked to quit");
+                Shutdown();
+            }));
         if (_instance is null)
         {
             Shutdown();
@@ -66,22 +91,27 @@ public partial class App : Application
         };
         AppDomain.CurrentDomain.UnhandledException += (_, args) => Log.Error("Unhandled error", args.ExceptionObject as Exception);
 
-        Log.Info($"{AppInfo.Name} {AppInfo.Version} starting");
+        Log.Info($"{AppInfo.Name} {AppInfo.Version} starting{(e.Args.Contains("--startup") ? " with Windows" : string.Empty)}");
         _settings = _store.Load();
+        Theme.Apply(Resources, Theme.IsLight(_settings.Theme));
         _audio = new AudioThread();
         _detection = new DetectionService(_audio);
         _detection.SetIgnoredApps(_settings.IgnoredApps);
         _mute = new MuteService(_audio, _settings.Mute);
         _tray = new TrayIcon(BuildMenu, OnTrayActivate);
+        _tray.CloseRequested += () =>
+        {
+            Log.Info("Asked to close");
+            Shutdown();
+        };
         if (_store.LoadProblem is not null)
         {
             _tray.Notify("Settings reset", _store.LoadProblem);
         }
 
         _bar = new BarController(_mute, DisplayName);
+        _bar.Placed += placement => ApplySettings(s => s with { Placement = placement });
         _sounds = new Sounds();
-        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
-        _bar.Placed += placement => UpdateSettings(s => s with { Placement = placement });
 
         _detection.Changed += snapshot =>
         {
@@ -94,14 +124,24 @@ public partial class App : Application
 
         _detection.Start();
         _mute.Start();
-        RegisterKeys();
+        RegisterMuteKey(fallBack: true);
+        RegisterPushKey();
         _bar.Apply(_settings, _toggleKey?.ToString());
 
+        // Keep "start with Windows" true to the setting, but never register a dev build.
+        if (IsInstalled && _startup.IsRegistered(ExePath) != _settings.StartWithWindows)
+        {
+            _startup.Set(_settings.StartWithWindows, ExePath);
+        }
+
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         UpdateTray();
     }
 
-    private void RegisterKeys()
+    /// <summary>Registers the mute key from settings. On startup, falls back to a free key if it's taken.</summary>
+    private string? RegisterMuteKey(bool fallBack)
     {
         var wanted = Hotkey.Parse(_settings.MuteKey) ?? Hotkey.DefaultToggle;
         _hotkeys ??= new HotkeyManager();
@@ -110,32 +150,56 @@ public partial class App : Application
         {
             _toggleKey = wanted;
             Log.Info($"Mute key: {wanted}");
-        }
-        else
-        {
-            Log.Warn(problem);
-            var free = _hotkeys.SuggestFree(wanted);
-            if (free is not null && _hotkeys.RegisterToggle(free, OnTogglePressed) is null)
-            {
-                _toggleKey = free;
-                Log.Info($"Mute key fell back to {free}");
-                _tray?.Notify($"Mute key is {free}", $"{wanted} is used by another app, so Hush uses {free}. You can change it in Settings.");
-            }
-            else
-            {
-                _toggleKey = null;
-                Log.Warn("No free mute key: mute from the tray menu");
-                _tray?.Notify("No mute key", $"{wanted} is used by another app and no alternative is free. Mute from this icon's menu.");
-            }
+            return null;
         }
 
+        Log.Warn(problem);
+        var free = fallBack ? _hotkeys.SuggestFree(wanted) : null;
+        if (free is not null && _hotkeys.RegisterToggle(free, OnTogglePressed) is null)
+        {
+            _toggleKey = free;
+            Log.Info($"Mute key fell back to {free}");
+            _tray?.Notify($"Mute key is {free}", $"{wanted} is used by another app, so Hush uses {free}. You can change it in Settings.");
+            return null;
+        }
+
+        _toggleKey = null;
+        if (fallBack)
+        {
+            Log.Warn("No free mute key: mute from the tray menu");
+            _tray?.Notify("No mute key", $"{wanted} is used by another app and no alternative is free. Mute from this icon's menu.");
+        }
+
+        return problem;
+    }
+
+    private void RegisterPushKey()
+    {
         _pushToTalk?.Dispose();
         _pushToTalk = null;
         if (_settings.Mode != MuteMode.Toggle)
         {
             var push = Hotkey.Parse(_settings.PushKey) ?? Hotkey.DefaultPushToTalk;
             _pushToTalk = new PushToTalkHook(push, t => _mute?.KeyDown(t), t => _mute?.KeyUp(t));
+            Log.Info($"{(_settings.Mode == MuteMode.PushToTalk ? "Push to talk" : "Push to mute")} key: {push}");
         }
+    }
+
+    /// <summary>Settings asked for a new mute key: use it if it's free, else keep the old one and suggest another.</summary>
+    private (string? Problem, Hotkey? Suggestion) TryMuteKey(Hotkey key)
+    {
+        _hotkeys ??= new HotkeyManager();
+        var problem = _hotkeys.RegisterToggle(key, OnTogglePressed);
+        if (problem is null)
+        {
+            _toggleKey = key;
+            ApplySettings(s => s with { MuteKey = key.ToString() });
+            Log.Info($"Mute key changed to {key}");
+            return (null, null);
+        }
+
+        RegisterMuteKey(fallBack: false); // put the old key back
+        return (problem, _hotkeys.SuggestFree(key));
     }
 
     private void OnTogglePressed(long pressedAt)
@@ -244,17 +308,9 @@ public partial class App : Application
         [
             new TrayMenuItem($"{MicLine()} · {StatusText.Describe(_live, DisplayName, DateTimeOffset.Now)}", Enabled: false),
             muteItem,
+            new TrayMenuItem("Show the bar", () => _bar?.Peek()),
             TrayMenuItem.Line,
-            new TrayMenuItem("Always show the bar", () => UpdateSettings(s => s with { AlwaysShowBar = !s.AlwaysShowBar }), Checked: _settings.AlwaysShowBar),
-            new TrayMenuItem("Hide the bar in fullscreen apps", () => UpdateSettings(s => s with { HideInFullscreen = !s.HideInFullscreen }), Checked: _settings.HideInFullscreen),
-            new TrayMenuItem("Hide the bar from screen shares", () => UpdateSettings(s => s with { HideFromScreenShare = !s.HideFromScreenShare }), Checked: _settings.HideFromScreenShare),
-            new TrayMenuItem("Sound on mute and unmute", () => UpdateSettings(s => s with { Sounds = !s.Sounds }), Checked: _settings.Sounds),
-            new TrayMenuItem("Flash the bar on mute and unmute", () => UpdateSettings(s => s with { Flash = !s.Flash }), Checked: _settings.Flash),
-            new TrayMenuItem("Red screen border while the camera is on", () => UpdateSettings(s => s with { CameraBorder = !s.CameraBorder }), Checked: _settings.CameraBorder),
-            new TrayMenuItem("Click-through bar", () => UpdateSettings(s => s with { ClickThrough = !s.ClickThrough }), Checked: _settings.ClickThrough),
-            new TrayMenuItem("Also press the app's own mute key (experimental)", () => UpdateSettings(s => s with { PressAppShortcut = !s.PressAppShortcut }), Checked: _settings.PressAppShortcut),
-            new TrayMenuItem("Reset bar position", () => UpdateSettings(s => s with { Placement = null })),
-            TrayMenuItem.Line,
+            new TrayMenuItem("Settings…", OpenSettings),
             new TrayMenuItem("Open log folder", () => OpenFolder(Log.Folder)),
             TrayMenuItem.Line,
             new TrayMenuItem("Quit Hush", Quit),
@@ -264,17 +320,56 @@ public partial class App : Application
     /// <summary>Left click or Enter on the tray icon: show the bar for a few seconds.</summary>
     private void OnTrayActivate() => _bar?.Peek();
 
-    /// <summary>Change, save and apply settings in one place.</summary>
-    private void UpdateSettings(Func<AppSettings, AppSettings> change)
+    private void OpenSettings()
     {
-        _settings = change(_settings);
-        if (!_store.Save(_settings))
+        if (_settingsWindow is not null)
         {
-            _tray?.Notify("Settings not saved", "Hush couldn't write its settings file. The change works until Hush restarts.");
+            _settingsWindow.Activate();
+            return;
+        }
+
+        _settingsWindow = new SettingsWindow(_settings, AppInfo.Version, ApplySettings, TryMuteKey, () => OpenFolder(Log.Folder));
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    /// <summary>Change, save and apply settings in one place. Only what changed is re-applied.</summary>
+    private AppSettings ApplySettings(Func<AppSettings, AppSettings> change)
+    {
+        var old = _settings;
+        _settings = change(old);
+        var saveProblem = _store.Save(_settings) ? null : "Hush couldn't save its settings file. Your change works until Hush restarts.";
+        _settingsWindow?.ShowSaveProblem(saveProblem);
+
+        if (_settings.Mute != old.Mute)
+        {
+            _mute?.UpdateSettings(_settings.Mute);
+        }
+
+        if (_settings.Mode != old.Mode || _settings.PushKey != old.PushKey)
+        {
+            RegisterPushKey();
+        }
+
+        if (!_settings.IgnoredApps.SequenceEqual(old.IgnoredApps))
+        {
+            _detection?.SetIgnoredApps(_settings.IgnoredApps);
+        }
+
+        if (_settings.StartWithWindows != old.StartWithWindows && !_startup.Set(_settings.StartWithWindows, ExePath))
+        {
+            _settingsWindow?.ShowSaveProblem("Windows didn't let Hush change its startup setting.");
+        }
+
+        if (_settings.Theme != old.Theme)
+        {
+            Theme.Apply(Resources, Theme.IsLight(_settings.Theme));
         }
 
         _bar?.Apply(_settings, _toggleKey?.ToString());
         UpdateCameraBorder();
+        return _settings;
     }
 
     private void UpdateCameraBorder()
@@ -291,7 +386,13 @@ public partial class App : Application
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(_cameraBorder.Refresh);
 
-    private void OnSecondLaunch() => _tray?.Notify("Hush is already running", "Find it in the notification area.");
+    private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
+    {
+        if (_settings.Theme == ThemeChoice.System)
+        {
+            Dispatcher.BeginInvoke(() => Theme.Apply(Resources, Theme.IsLight(ThemeChoice.System)));
+        }
+    }
 
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
     {
@@ -322,16 +423,26 @@ public partial class App : Application
         Shutdown();
     }
 
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        Log.Info($"Windows session ending ({e.ReasonSessionEnding})");
+        _mute?.ReleaseOnExit();
+        base.OnSessionEnding(e);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        _settingsWindow?.Close();
         _cameraBorder.Dispose();
         _sounds?.Dispose();
         _pushToTalk?.Dispose();
         _hotkeys?.Dispose();
         _bar?.Dispose();
         _tray?.Dispose();
+        _mute?.ReleaseOnExit();
         _mute?.Dispose();
         _detection?.Dispose();
         _audio?.Dispose();
