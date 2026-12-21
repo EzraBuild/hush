@@ -17,11 +17,14 @@ function Wait-For($what, [scriptblock]$test, $seconds = 60) {
 }
 function Version-Of($path) { (Get-Item $path).VersionInfo.ProductVersion.Split('+')[0] }
 
-# 1. Install 0.1.0 (Setup launches Hush). The test feed makes Hush check for updates 5 s after start.
+# 1. Install 0.1.0. A silent install doesn't launch the app, so start it. The test feed makes Hush check
+#    for updates 5 s after start.
 $env:HUSH_UPDATE_URL = $feed
 $setup = Get-ChildItem $feed -Filter "*Setup.exe" | Select-Object -First 1
 & $setup.FullName --silent
 Wait-For "Hush installed to $exe" { Test-Path $exe }
+Wait-For "Setup finished" { -not (Get-Process -Name ($setup.BaseName) -ErrorAction SilentlyContinue) }
+Start-Process $exe
 Wait-For "Hush 0.1.0 running from the install folder" { Get-Process Hush -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } }
 if ((Version-Of $exe) -ne "0.1.0") { Fail "installed version is $(Version-Of $exe), expected 0.1.0" }
 Wait-For "log says Hush started" { (Test-Path $log) -and (Select-String -Path $log -Pattern "Hush 0.1.0 starting" -Quiet) }
