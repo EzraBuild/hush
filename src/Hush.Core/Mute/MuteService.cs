@@ -71,7 +71,7 @@ public sealed class MuteService : IDisposable
     /// <summary>Mics apps are recording from (from detection), so "live" means live where it matters.</summary>
     public void SetInUse(IReadOnlySet<string> deviceIds) => _audio.Post(() =>
     {
-        _machine.SetInUse(deviceIds);
+        Execute(_machine.SetInUse(deviceIds));
         Publish();
     });
 
@@ -282,15 +282,16 @@ public sealed class MuteService : IDisposable
     private void Publish() => Changed?.Invoke(new MuteView(_machine.Status, _machine.Want, _machine.Settings, _machine.Devices.ToList()));
 
     /// <summary>
-    /// On quit in push-to-talk mode, unmute: that mute was Hush's, not the user's, and Windows would keep it
-    /// after Hush is gone. In toggle mode a mute the user chose is left as it is.
+    /// On quit in push-to-talk mode, give each mic back the mute state it had before Hush changed it: that mute was
+    /// Hush's, and Windows would keep it after Hush is gone. In toggle mode a mute the user chose is left as it is.
     /// </summary>
     public void ReleaseOnExit() => _audio.InvokeAsync(() =>
     {
         if (_machine.Settings.Mode == MuteMode.PushToTalk)
         {
-            Execute(_machine.SetMuted(false));
-            Log.Info("Push to talk: unmuted on exit");
+            var commands = _machine.Release();
+            Execute(commands);
+            Log.Info($"Push to talk: gave {commands.Count} mic(s) back their own mute state on exit");
         }
     }).Wait(TimeSpan.FromSeconds(2));
 

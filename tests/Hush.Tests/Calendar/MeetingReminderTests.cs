@@ -41,7 +41,17 @@ public class MeetingReminderTests
     public void Meetings_without_a_join_link_get_no_reminder()
     {
         Assert.Null(new MeetingReminder().Due(new Meeting("Lunch", Start, Start.AddHours(1), null), Start.AddSeconds(-60)));
-        Assert.Null(new MeetingReminder().Due(null, Start));
+        Assert.Null(new MeetingReminder().Due((Meeting?)null, Start));
+    }
+
+    [Fact]
+    public void An_overlapping_block_without_a_link_does_not_hide_the_online_meeting()
+    {
+        var focus = new Meeting("Focus time", Start, Start.AddHours(2), null);
+        var earlier = new Meeting("Earlier call", Start.AddMinutes(-5), Start.AddMinutes(25), Meet);
+        var r = new MeetingReminder();
+        Assert.Equal("Design sync", r.Due([focus, Online()], Start.AddSeconds(-60))?.Title);
+        Assert.Null(r.Due([earlier], Start)); // started 5 min ago: too late for a reminder
     }
 
     [Fact]

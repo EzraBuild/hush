@@ -15,18 +15,25 @@ public sealed class MeetingReminder
     private readonly HashSet<string> _reminded = new(StringComparer.Ordinal);
 
     /// <summary>The meeting to remind about now, or null. Never the same occurrence twice.</summary>
-    public Meeting? Due(Meeting? next, DateTimeOffset now)
+    public Meeting? Due(Meeting? next, DateTimeOffset now) => next is null ? null : Due([next], now);
+
+    /// <summary>
+    /// The first online meeting in its reminder window that hasn't been reminded yet. Looks at every meeting, so an
+    /// overlapping block without a link (or an earlier meeting still running) can't hide it.
+    /// </summary>
+    public Meeting? Due(IReadOnlyList<Meeting> meetings, DateTimeOffset now)
     {
-        if (next is not { Join: not null } meeting)
+        foreach (var meeting in meetings)
         {
-            return null;
+            if (meeting.Join is null || meeting.Start - now > Lead || now >= meeting.Start + Late || _reminded.Contains(meeting.Key))
+            {
+                continue;
+            }
+
+            _reminded.Add(meeting.Key);
+            return meeting;
         }
 
-        if (meeting.Start - now > Lead || now >= meeting.Start + Late)
-        {
-            return null;
-        }
-
-        return _reminded.Add(meeting.Key) ? meeting : null;
+        return null;
     }
 }

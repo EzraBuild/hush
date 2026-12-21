@@ -21,6 +21,7 @@ public class IcsLinkTests
     [InlineData("calendar.ics")]
     [InlineData("ftp://example.com/cal.ics")]
     [InlineData("https://calendar.google.com/calendar/embed?src=abc")]
+    [InlineData("http://calendar.example.com/private-abc/basic.ics")] // a secret link must not travel unencrypted
     public void Refuses_with_a_plain_reason(string? pasted)
     {
         var (url, error) = IcsLink.Normalize(pasted);

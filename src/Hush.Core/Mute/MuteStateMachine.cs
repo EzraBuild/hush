@@ -64,6 +64,9 @@ public sealed class MuteStateMachine
     private readonly List<MicDevice> _devices = new();
     private IReadOnlySet<string> _inUse = new HashSet<string>();
 
+    // Each mic's own mute state from before Hush first changed it, so it can be given back.
+    private readonly Dictionary<string, bool> _before = new();
+
     public MuteStateMachine(MuteSettings settings)
     {
         Settings = settings;
@@ -114,7 +117,21 @@ public sealed class MuteStateMachine
     {
         var old = Settings;
         Settings = settings;
-        if (settings.Mode == MuteMode.PushToTalk && (old.Mode != MuteMode.PushToTalk || Want is null))
+        if (settings.Mode != old.Mode)
+        {
+            // The push key's hook is recreated, so whether it's held is unknown: start from "not held".
+            KeyHeld = false;
+            if (settings.Mode == MuteMode.PushToTalk)
+            {
+                Want = true;
+            }
+            else if (settings.Mode == MuteMode.PushToMute && old.Mode == MuteMode.PushToTalk)
+            {
+                // That mute was push-to-talk's, not the user's; push-to-mute rests live.
+                Want = false;
+            }
+        }
+        else if (settings.Mode == MuteMode.PushToTalk && Want is null)
         {
             Want = !KeyHeld;
         }
@@ -195,8 +212,15 @@ public sealed class MuteStateMachine
         return Apply();
     }
 
-    /// <summary>Which mics apps are recording from (from detection).</summary>
-    public void SetInUse(IReadOnlySet<string> deviceIds) => _inUse = deviceIds;
+    /// <summary>
+    /// Which mics apps are recording from (from detection). Those are always controlled, whatever the target:
+    /// if you're muted and an app starts recording from another mic, that mic is muted too.
+    /// </summary>
+    public IReadOnlyList<SetMute> SetInUse(IReadOnlySet<string> deviceIds)
+    {
+        _inUse = deviceIds;
+        return Apply();
+    }
 
     /// <summary>A device's mute changed. <paramref name="byHush"/> is true when Hush made the change.</summary>
     public (IReadOnlyList<SetMute> Commands, MuteNotice Notice) Observed(string deviceId, bool muted, bool byHush)
@@ -209,7 +233,7 @@ public sealed class MuteStateMachine
 
         var device = _devices[index];
         _devices[index] = device with { Muted = muted };
-        if (byHush || device.Muted == muted || !IsTarget(device))
+        if (byHush || device.Muted == muted || !IsControlled(device))
         {
             return ([], MuteNotice.None);
         }
@@ -218,7 +242,7 @@ public sealed class MuteStateMachine
         {
             if (Settings.KeepMuted)
             {
-                return ([new SetMute(deviceId, true)], MuteNotice.ReMuted);
+                return (Record([new SetMute(deviceId, true)]), MuteNotice.ReMuted);
             }
 
             Want = false;
@@ -237,6 +261,9 @@ public sealed class MuteStateMachine
 
     private bool IsTarget(MicDevice device) => Settings.Target == MuteTarget.AllMics || device.IsDefault;
 
+    /// <summary>Targets, plus any mic an app is recording from: "mute me" must cover the mic that's actually used.</summary>
+    private bool IsControlled(MicDevice device) => IsTarget(device) || _inUse.Contains(device.Id);
+
     private IReadOnlyList<SetMute> Apply()
     {
         if (Want is not { } want)
@@ -244,6 +271,29 @@ public sealed class MuteStateMachine
             return [];
         }
 
-        return _devices.Where(d => IsTarget(d) && d.Muted != want).Select(d => new SetMute(d.Id, want)).ToList();
+        return Record(_devices.Where(d => IsControlled(d) && d.Muted != want).Select(d => new SetMute(d.Id, want)).ToList());
+    }
+
+    /// <summary>
+    /// Commands that give each mic back the mute state it had before Hush first changed it. Used when Hush quits
+    /// in push-to-talk mode: that mute was Hush's, but a mic the user had muted themselves stays muted.
+    /// </summary>
+    public IReadOnlyList<SetMute> Release() =>
+        _devices.Where(d => _before.TryGetValue(d.Id, out var before) && d.Muted != before)
+            .Select(d => new SetMute(d.Id, _before[d.Id]))
+            .ToList();
+
+    private IReadOnlyList<SetMute> Record(IReadOnlyList<SetMute> commands)
+    {
+        foreach (var command in commands)
+        {
+            var device = _devices.FirstOrDefault(d => d.Id == command.DeviceId);
+            if (device is not null)
+            {
+                _before.TryAdd(device.Id, device.Muted);
+            }
+        }
+
+        return commands;
     }
 }

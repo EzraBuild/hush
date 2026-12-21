@@ -6,23 +6,40 @@ namespace Hush.Core.Detection;
 /// <summary>Who a process is, for the bar.</summary>
 public sealed record AppIdentity(string Name, string? ExeName, bool IsBrowser);
 
-/// <summary>Names processes. Cached per process ID, because a process that has exited can't be asked.</summary>
+/// <summary>
+/// Names processes. Cached per process (ID plus start time: Windows reuses IDs), because a process that has exited
+/// can't be asked any more.
+/// </summary>
 public sealed class AppNamer
 {
-    private readonly Dictionary<uint, AppIdentity> _cache = new();
+    private readonly Dictionary<(uint Pid, long? Started), AppIdentity> _cache = new();
     private readonly object _gate = new();
+    private readonly Func<uint, long?> _startTime;
+    private readonly Func<uint, AppIdentity> _lookup;
+
+    public AppNamer()
+        : this(Win32Process.StartTime, Lookup)
+    {
+    }
+
+    internal AppNamer(Func<uint, long?> startTime, Func<uint, AppIdentity> lookup)
+    {
+        _startTime = startTime;
+        _lookup = lookup;
+    }
 
     public AppIdentity Identify(uint processId)
     {
+        var key = (processId, _startTime(processId));
         lock (_gate)
         {
-            if (_cache.TryGetValue(processId, out var cached))
+            if (_cache.TryGetValue(key, out var cached))
             {
                 return cached;
             }
         }
 
-        var identity = Lookup(processId);
+        var identity = _lookup(processId);
         lock (_gate)
         {
             if (_cache.Count > 256)
@@ -30,18 +47,10 @@ public sealed class AppNamer
                 _cache.Clear();
             }
 
-            _cache[processId] = identity;
+            _cache[key] = identity;
         }
 
         return identity;
-    }
-
-    public void Forget(uint processId)
-    {
-        lock (_gate)
-        {
-            _cache.Remove(processId);
-        }
     }
 
     private static AppIdentity Lookup(uint processId)

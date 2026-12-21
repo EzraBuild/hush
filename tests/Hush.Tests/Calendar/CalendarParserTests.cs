@@ -100,6 +100,13 @@ public class CalendarParserTests
     }
 
     [Fact]
+    public void A_broken_recurrence_rule_is_reported_not_swallowed()
+    {
+        var ics = Ics.Calendar(Ics.Event("b", "Bad", "DTSTART:20261221T100000Z", "DTEND:20261221T103000Z", "RRULE:FREQ=NOPE"));
+        Assert.Throws<NotACalendarException>(() => CalendarParser.Parse(ics, From, To));
+    }
+
+    [Fact]
     public void A_byte_order_mark_is_fine()
     {
         var ics = "\uFEFF" + Ics.Calendar(Ics.Event("a", "BOM", "DTSTART:20261221T150000Z", "DTEND:20261221T160000Z"));

@@ -83,16 +83,28 @@ public partial class SettingsWindow : Window
             ConnectCalendar.IsEnabled = false;
             ConnectCalendar.Content = "Checking…";
             CalendarStatusText.Text = "Checking the link…";
-            var (ok, message) = await connectCalendar(CalendarLink.Password);
-            ConnectCalendar.IsEnabled = true;
-            ConnectCalendar.Content = "Connect";
-            if (ok)
+            try
             {
-                CalendarLink.Clear();
+                var (ok, message) = await connectCalendar(CalendarLink.Password);
+                if (ok)
+                {
+                    CalendarLink.Clear();
+                }
+                else
+                {
+                    ShowCalendarText(message, problem: true);
+                }
             }
-            else
+            catch (Exception ex)
             {
-                ShowCalendarText(message, problem: true);
+                Hush.Core.Diagnostics.Log.Error("Connecting the calendar failed", ex);
+                ShowCalendarText($"Something went wrong connecting the calendar ({ex.Message}).", problem: true);
+            }
+            finally
+            {
+                // Never leave the button stuck on "Checking…".
+                ConnectCalendar.IsEnabled = true;
+                ConnectCalendar.Content = "Connect";
             }
         };
         RemoveCalendar.Click += (_, _) => removeCalendar();

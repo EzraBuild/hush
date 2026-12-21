@@ -79,6 +79,28 @@ internal static class Win32Process
         }
     }
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetProcessTimes(IntPtr process, out long creation, out long exit, out long kernel, out long user);
+
+    /// <summary>When the process started (FILETIME ticks), or null if it can't be opened. Tells a reused PID apart.</summary>
+    public static long? StartTime(uint processId)
+    {
+        var handle = OpenProcess(ProcessQueryLimitedInformation, false, processId);
+        if (handle == IntPtr.Zero)
+        {
+            return null;
+        }
+
+        try
+        {
+            return GetProcessTimes(handle, out var creation, out _, out _, out _) ? creation : null;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
     /// <summary>The parent process ID, or null if the process is gone.</summary>
     public static uint? ParentOf(uint processId)
     {

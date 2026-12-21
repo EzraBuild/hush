@@ -23,6 +23,7 @@ Updated 21 December 2026. **v1 is built** (issues #1 to #14 closed). What's left
 - #14 Landing page, README and launch drafts: `site/` (static, design language, real product renders, light and dark), checked headlessly at 1440, 1024 and 390 px with a clean console and no overflow; README with install, privacy and build steps; MIT LICENSE; drafts in docs/launch (GIF plan, Show HN, three subreddits, Product Hunt, X). Nothing deployed or posted.
 
 - #29 Reminder, Join and wake-from-sleep: reminder logic moved to Core and unit-tested; Join refuses anything but https links on Zoom, Meet or Teams hosts; the wake-from-sleep rebuild passes on real devices mid-call (call keeps its start time, mute stays on, a returning mic comes back muted).
+- #31 Code review fixes: 13 findings from a review of src/ fixed, each with a test or a live check (details in the PR). 215 unit tests.
 
 ## Not done
 - The live per-app test matrix in docs/TESTING.md: one real call each in Zoom, Teams, Meet, Discord, Slack and WhatsApp, with a second device as the other person.
