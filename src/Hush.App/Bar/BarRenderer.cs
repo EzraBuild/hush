@@ -22,13 +22,14 @@ internal static class BarRenderer
         AppUse App(string name, int startedSecondsAgo = 754) => new(name, null, ["Mic"], t0.AddSeconds(-startedSecondsAgo));
         LiveSnapshot Call(AppUse[] mic, AppUse[] cam, int seconds) => new(mic, cam, true, t0.AddSeconds(-seconds));
 
-        var states = new (string Name, LiveSnapshot Live, MicStatus Mic, bool Lenso, float Level)[]
+        var states = new (string Name, LiveSnapshot Live, MicStatus Mic, bool Lenso, float Level, string? Meeting)[]
         {
-            ("live-zoom-camera", Call([App("Zoom")], [App("Zoom")], 754), MicStatus.Live, false, 0.12f),
-            ("muted-meet-discord", Call([App("Meet in Chrome"), App("Discord")], [], 187), MicStatus.Muted, false, 0f),
-            ("live-teams-lenso", Call([App("Teams")], [App("Teams")], 2469), MicStatus.Live, true, 0.3f),
-            ("live-mic-only", Call([App("Slack")], [], 65), MicStatus.Live, false, 0.04f),
-            ("no-mic", Call([], [App("Edge")], 20), MicStatus.NoMic, false, 0f),
+            ("next-meeting", LiveSnapshot.Empty, MicStatus.Live, false, 0f, "Design sync · in 2 min"),
+            ("live-zoom-camera", Call([App("Zoom")], [App("Zoom")], 754), MicStatus.Live, false, 0.12f, null),
+            ("muted-meet-discord", Call([App("Meet in Chrome"), App("Discord")], [], 187), MicStatus.Muted, false, 0f, null),
+            ("live-teams-lenso", Call([App("Teams")], [App("Teams")], 2469), MicStatus.Live, true, 0.3f, null),
+            ("live-mic-only", Call([App("Slack")], [], 65), MicStatus.Live, false, 0.04f, null),
+            ("no-mic", Call([], [App("Edge")], 20), MicStatus.NoMic, false, 0f, null),
         };
 
         foreach (var light in new[] { false, true })
@@ -37,7 +38,7 @@ internal static class BarRenderer
             {
                 var view = new BarView();
                 view.ApplyTheme(light);
-                var state = BarState.Compute(s.Live, s.Mic, a => a.Name, t0, s.Lenso);
+                var state = BarState.Compute(s.Live, s.Mic, a => a.Name, t0, s.Lenso, s.Meeting, canJoin: s.Meeting is not null);
                 view.Render(state, "Ctrl+Alt+Shift+M");
                 view.SetLevel(s.Level);
                 Save(view, Path.Combine(folder, $"bar-{s.Name}-{(light ? "light" : "dark")}.png"));
@@ -52,7 +53,8 @@ internal static class BarRenderer
         foreach (var light in new[] { false, true })
         {
             Hush.App.Theme.Apply(appResources, light);
-            var window = new Hush.App.Settings.SettingsWindow(new AppSettings(), Hush.Core.AppInfo.Version, change => change(new AppSettings()), _ => (null, null), () => { });
+            var window = new Hush.App.Settings.SettingsWindow(new AppSettings(), Hush.Core.AppInfo.Version, change => change(new AppSettings()), _ => (null, null), () => { }, _ => Task.FromResult((false, string.Empty)), () => { });
+            window.ShowCalendar(Hush.Core.Calendar.CalendarState.Disconnected, hasLink: false);
             var content = (FrameworkElement)window.Content;
             window.Content = null;
             var host = new System.Windows.Controls.Border { Background = (Brush)appResources["Bg"], Width = 600, Child = content };

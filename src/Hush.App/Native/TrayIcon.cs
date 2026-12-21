@@ -22,6 +22,8 @@ internal sealed class TrayIcon : IDisposable
     private const int WmLButtonUp = 0x0202;
     private const int NinSelect = 0x0400;
     private const int NinKeySelect = 0x0401;
+    private const int NinBalloonTimeout = 0x0404;
+    private const int NinBalloonUserClick = 0x0405;
     private const int WmSettingChange = 0x001A;
     private const int WmDpiChanged = 0x02E0;
     private const int WmClose = 0x0010;
@@ -36,6 +38,7 @@ internal sealed class TrayIcon : IDisposable
     private TrayGlyph _glyph = TrayGlyph.Idle;
     private string _tip = "Hush";
     private bool _added;
+    private Action? _onNotificationClick;
 
     /// <summary>Someone asked Hush to close (e.g. taskkill without /F, or an installer). Quit cleanly.</summary>
     public event Action? CloseRequested;
@@ -65,9 +68,10 @@ internal sealed class TrayIcon : IDisposable
         Shell_NotifyIcon(NimModify, ref data);
     }
 
-    /// <summary>A Windows notification from the tray icon. Used sparingly.</summary>
-    public void Notify(string title, string text)
+    /// <summary>A Windows notification from the tray icon. Used sparingly. <paramref name="onClick"/> runs if it's clicked.</summary>
+    public void Notify(string title, string text, Action? onClick = null)
     {
+        _onNotificationClick = onClick;
         var data = NewData(NifInfo);
         data.InfoTitle = title.Length > 63 ? title[..63] : title;
         data.Info = text.Length > 255 ? text[..255] : text;
@@ -130,6 +134,14 @@ internal sealed class TrayIcon : IDisposable
                     _onActivate();
                     break;
                 case WmLButtonUp:
+                    break;
+                case NinBalloonUserClick:
+                    var click = _onNotificationClick;
+                    _onNotificationClick = null;
+                    click?.Invoke();
+                    break;
+                case NinBalloonTimeout:
+                    _onNotificationClick = null;
                     break;
             }
 

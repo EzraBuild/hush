@@ -110,9 +110,26 @@
         <CheckBox x:Name="Flash" Content="Flash the bar on mute and unmute" />
         <CheckBox x:Name="CameraBorder" Content="Red border around the screen while a camera is on" />
 
-        <!-- 04 APPS -->
+        <!-- 04 CALENDAR -->
         <DockPanel Margin="0,24,0,4">
-          <TextBlock Style="{StaticResource SectionLabel}" Text="04  APPS" />
+          <TextBlock Style="{StaticResource SectionLabel}" Text="04  CALENDAR" />
+          <Rectangle Height="1" Fill="{DynamicResource Hair}" Margin="12,0,0,0" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock x:Name="CalendarStatusText" Style="{StaticResource Body}" Margin="0,8,0,8" Text="Not connected." AutomationProperties.LiveSetting="Polite" />
+        <StackPanel x:Name="CalendarConnect">
+          <TextBlock x:Name="CalendarLinkLabel" Style="{StaticResource Body}" Margin="0,0,0,6" Text="Your calendar's private iCal link:" />
+          <DockPanel>
+            <Button x:Name="ConnectCalendar" DockPanel.Dock="Right" Style="{StaticResource Primary}" Margin="8,0,0,0" Content="Connect" />
+            <PasswordBox x:Name="CalendarLink" AutomationProperties.LabeledBy="{Binding ElementName=CalendarLinkLabel}" />
+          </DockPanel>
+          <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
+                     Text="Google Calendar: Settings, your calendar, Integrate calendar, Secret address in iCal format. Outlook: Settings, Calendar, Shared calendars, Publish a calendar, ICS link. The link is kept on this PC, encrypted, and never shown again." />
+        </StackPanel>
+        <Button x:Name="RemoveCalendar" HorizontalAlignment="Left" Content="Remove calendar" Visibility="Collapsed" />
+
+        <!-- 05 APPS -->
+        <DockPanel Margin="0,24,0,4">
+          <TextBlock Style="{StaticResource SectionLabel}" Text="05  APPS" />
           <Rectangle Height="1" Fill="{DynamicResource Hair}" Margin="12,0,0,0" VerticalAlignment="Center" />
         </DockPanel>
         <TextBlock x:Name="IgnoredLabel" Style="{StaticResource Body}" Margin="0,8,0,6" Text="Never count these apps as a call (one name per line, as the bar shows it):" />
@@ -120,7 +137,7 @@
 
         <!-- 05 GENERAL -->
         <DockPanel Margin="0,24,0,4">
-          <TextBlock Style="{StaticResource SectionLabel}" Text="05  GENERAL" />
+          <TextBlock Style="{StaticResource SectionLabel}" Text="06  GENERAL" />
           <Rectangle Height="1" Fill="{DynamicResource Hair}" Margin="12,0,0,0" VerticalAlignment="Center" />
         </DockPanel>
         <CheckBox x:Name="StartWithWindows" Content="Start Hush when I sign in to Windows" />

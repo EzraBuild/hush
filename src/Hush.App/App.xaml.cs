@@ -8,6 +8,7 @@ using Hush.App.Native;
 using Hush.App.Settings;
 using Hush.Core;
 using Hush.Core.Audio;
+using Hush.Core.Calendar;
 using Hush.Core.Detection;
 using Hush.Core.Diagnostics;
 using Hush.Core.Mute;
@@ -33,6 +34,11 @@ public partial class App : Application
     private BarController? _bar;
     private Sounds? _sounds;
     private SettingsWindow? _settingsWindow;
+    private CalendarService? _calendar;
+    private CalendarState _calendarState = CalendarState.Disconnected;
+    private Meeting? _nextMeeting;
+    private readonly HashSet<string> _reminded = new(StringComparer.Ordinal);
+    private readonly System.Windows.Threading.DispatcherTimer _meetingTick = new() { Interval = TimeSpan.FromSeconds(30) };
     private AppSettings _settings = new();
     private LiveSnapshot _live = LiveSnapshot.Empty;
     private MuteView _mic = new(MicStatus.NoMic, null, new MuteSettings(), []);
@@ -111,6 +117,7 @@ public partial class App : Application
 
         _bar = new BarController(_mute, DisplayName);
         _bar.Placed += placement => ApplySettings(s => s with { Placement = placement });
+        _bar.JoinRequested += Join;
         _sounds = new Sounds();
 
         _detection.Changed += snapshot =>
@@ -122,8 +129,14 @@ public partial class App : Application
         _mute.Notice += notice => Dispatcher.BeginInvoke(() => OnMuteNotice(notice));
         _mute.Applied += ms => Log.Info($"Key to mute applied: {ms:F1} ms");
 
+        _calendar = new CalendarService();
+        _calendar.Changed += state => Dispatcher.BeginInvoke(() => OnCalendarChanged(state));
+        _meetingTick.Tick += (_, _) => OnMeetingTick();
+        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += OnNetworkChanged;
+
         _detection.Start();
         _mute.Start();
+        _calendar.Start();
         RegisterMuteKey(fallBack: true);
         RegisterPushKey();
         _bar.Apply(_settings, _toggleKey?.ToString());
@@ -294,6 +307,65 @@ public partial class App : Application
         }
     }
 
+    private void OnCalendarChanged(CalendarState state)
+    {
+        _calendarState = state;
+        _settingsWindow?.ShowCalendar(state, _calendar?.HasLink == true);
+        if (state.Status == CalendarStatus.NotConnected)
+        {
+            _meetingTick.Stop();
+        }
+        else if (!_meetingTick.IsEnabled)
+        {
+            _meetingTick.Start();
+        }
+
+        OnMeetingTick();
+    }
+
+    /// <summary>Every 30 s while a calendar is connected: keep "in 2 min" true and fire the 1-minute reminder.</summary>
+    private void OnMeetingTick()
+    {
+        var now = DateTimeOffset.Now;
+        _nextMeeting = NextMeeting.Pick(_calendarState.Meetings, now);
+        _bar?.SetMeeting(_nextMeeting);
+
+        // One reminder per online meeting, a minute before it starts.
+        if (_nextMeeting is { Join: not null } m && m.Start - now <= TimeSpan.FromSeconds(75) && now < m.Start + TimeSpan.FromMinutes(1) && _reminded.Add(m.Key))
+        {
+            Log.Info($"Meeting reminder ({m.Join.Provider})");
+            _tray?.Notify($"{m.Title} {NextMeeting.When(m, now)}", $"Click to join on {m.Join.Provider}.", () => Join(m));
+        }
+    }
+
+    /// <summary>Opens the meeting's join link (https only, found by JoinLinks). The link isn't logged.</summary>
+    private void Join(Meeting meeting)
+    {
+        if (meeting.Join is null)
+        {
+            return;
+        }
+
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(meeting.Join.Url) { UseShellExecute = true });
+            Log.Info($"Opened a {meeting.Join.Provider} join link");
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Couldn't open the join link", ex);
+            _tray?.Notify("Couldn't open the meeting", "Windows didn't open the link. Try joining from your calendar.");
+        }
+    }
+
+    private void OnNetworkChanged(object? sender, System.Net.NetworkInformation.NetworkAvailabilityEventArgs e)
+    {
+        if (e.IsAvailable)
+        {
+            _ = _calendar?.RefreshAsync();
+        }
+    }
+
     private IReadOnlyList<TrayMenuItem> BuildMenu()
     {
         RefreshMeetingHints();
@@ -309,12 +381,28 @@ public partial class App : Application
             new TrayMenuItem($"{MicLine()} · {StatusText.Describe(_live, DisplayName, DateTimeOffset.Now)}", Enabled: false),
             muteItem,
             new TrayMenuItem("Show the bar", () => _bar?.Peek()),
+            .. MeetingItems(),
             TrayMenuItem.Line,
             new TrayMenuItem("Settings…", OpenSettings),
             new TrayMenuItem("Open log folder", () => OpenFolder(Log.Folder)),
             TrayMenuItem.Line,
             new TrayMenuItem("Quit Hush", Quit),
         ];
+    }
+
+    private IEnumerable<TrayMenuItem> MeetingItems()
+    {
+        if (_nextMeeting is not { } m)
+        {
+            yield break;
+        }
+
+        yield return TrayMenuItem.Line;
+        yield return new TrayMenuItem($"Next: {NextMeeting.Describe(m, DateTimeOffset.Now)}", Enabled: false);
+        if (m.Join is not null)
+        {
+            yield return new TrayMenuItem($"Join on {m.Join.Provider}", () => Join(m));
+        }
     }
 
     /// <summary>Left click or Enter on the tray icon: show the bar for a few seconds.</summary>
@@ -328,11 +416,15 @@ public partial class App : Application
             return;
         }
 
-        _settingsWindow = new SettingsWindow(_settings, AppInfo.Version, ApplySettings, TryMuteKey, () => OpenFolder(Log.Folder));
+        _settingsWindow = new SettingsWindow(_settings, AppInfo.Version, ApplySettings, TryMuteKey, () => OpenFolder(Log.Folder), ConnectCalendarAsync, () => _calendar?.Disconnect());
+        _settingsWindow.ShowCalendar(_calendarState, _calendar?.HasLink == true);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();
     }
+
+    private async Task<(bool Ok, string Message)> ConnectCalendarAsync(string link) =>
+        _calendar is null ? (false, "Calendar isn't ready.") : await _calendar.ConnectAsync(link);
 
     /// <summary>Change, save and apply settings in one place. Only what changed is re-applied.</summary>
     private AppSettings ApplySettings(Func<AppSettings, AppSettings> change)
@@ -401,6 +493,7 @@ public partial class App : Application
             Log.Info("Resumed from sleep: watching devices again");
             _detection?.Rebuild();
             _mute?.Rebuild();
+            _ = _calendar?.RefreshAsync();
         }
     }
 
@@ -435,6 +528,9 @@ public partial class App : Application
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= OnNetworkChanged;
+        _meetingTick.Stop();
+        _calendar?.Dispose();
         _settingsWindow?.Close();
         _cameraBorder.Dispose();
         _sounds?.Dispose();

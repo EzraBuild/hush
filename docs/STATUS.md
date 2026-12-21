@@ -15,9 +15,10 @@ Updated 13 December 2026.
 - #7 Floating bar: LIVE/MUTED, apps, camera, level meter, call timer; top centre, drag and snap, remembers its spot per monitor; hidden outside calls, in fullscreen apps and from screen shares (all optional); click-through; dark and light. Settings saved to %APPDATA%\Hush\settings.json. Screenshots in docs/screenshots. In a call: ~23 MB in Task Manager, 0.2-0.6% CPU while live; 0.00% outside calls.
 - #8 Feedback: quiet mute/unmute sounds made in code (no audio files), the bar pulses on every change and peeks outside calls, "Kept you muted" on the bar when something unmutes you, optional red border on every screen while the camera is on (hidden from screen shares). "Talking while muted" is out (spike 2).
 - #9 Tray, settings, start with Windows: tidy tray menu; a Settings window (numbered sections, keyboard-first, visible focus, dark and light) where every change applies and saves at once; mute key capture with clash detection and a one-click free alternative; push-to-talk tested live (Right Ctrl); start with Windows via the user's Run key (only synced for installed copies); a second launch opens Settings; Hush.exe --quit closes it cleanly; push-to-talk releases its mute on quit.
+- #10 Calendar: paste a private ICS link (Google secret address, Outlook published calendar); stored encrypted (DPAPI) with an encrypted offline copy; refreshed every 5 min, on wake and when the network returns; recurrences and time zones (IANA and Windows names) via Ical.Net; Zoom, Meet and Teams join links found in conference fields, location or description. The bar shows "Design sync · in 2 min" with JOIN from 2 min before an online meeting; a notification 1 min before (click to join); next meeting and Join in the tray. Clear states: not connected, dead link, web page instead of a calendar, offline with the last copy.
 
 ## Not done
-- The v1 build (#10 to #14).
+- The v1 build (#11 to #14).
 
 ## Risks
 - The first mute after the mic has been idle for a while can take ~48 ms on this laptop's Intel mic: the device waking, measured outside Hush too. In a call the mic is awake and the key takes ~3 ms.
@@ -25,6 +26,7 @@ Updated 13 December 2026.
 - Detection in real Zoom, Teams, Discord, Slack and WhatsApp calls is not yet tested live (the method doesn't depend on the app; covered in the test matrix).
 - A real Bluetooth profile switch and a real voice reaching each app while muted are not yet tested (simulated with a device disable and re-enable).
 - Not yet tested live: clicking the bar keeps focus on the meeting window; dragging and snapping by hand; a second monitor and DPI other than 100% (this PC has one 100% monitor); exclusive-fullscreen games; PowerPoint desktop slideshows.
+- Not verified live: the 1-minute reminder notification and clicking JOIN (the service and bar were verified without opening windows).
 - Private bytes are ~50 MB in a call (Task Manager memory ~23 MB). The budget is measured as Task Manager memory.
 
 ## What Ezra must do himself

@@ -1,4 +1,5 @@
 using System.Windows.Threading;
+using Hush.Core.Calendar;
 using Hush.Core.Detection;
 using Hush.Core.Mute;
 using Hush.Core.Presentation;
@@ -28,6 +29,7 @@ internal sealed class BarController : IDisposable
     private readonly DispatcherTimer _peekEnd = new() { Interval = TimeSpan.FromSeconds(6) };
     private readonly DispatcherTimer _noticeEnd = new() { Interval = TimeSpan.FromSeconds(4) };
     private string? _notice;
+    private Meeting? _meeting;
 
     public BarController(MuteService mute, Func<AppUse, string> displayName)
     {
@@ -37,6 +39,13 @@ internal sealed class BarController : IDisposable
         _fullscreen.FullscreenChanged += _ => UpdateVisibility();
         _fullscreen.ForegroundChanged += _window.BringToTop;
         _window.View.StatusClicked += () => _mute.Toggle();
+        _window.View.JoinClicked += () =>
+        {
+            if (_meeting is not null)
+            {
+                JoinRequested?.Invoke(_meeting);
+            }
+        };
         _window.Placed += p => Placed?.Invoke(p);
         _clock.Tick += (_, _) =>
         {
@@ -59,6 +68,9 @@ internal sealed class BarController : IDisposable
         _meter.Tick += async (_, _) => await ReadLevelAsync();
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
     }
+
+    /// <summary>The user clicked JOIN for this meeting.</summary>
+    public event Action<Meeting>? JoinRequested;
 
     /// <summary>The user dragged the bar to a new spot (save it).</summary>
     public event Action<BarPlacement>? Placed;
@@ -108,6 +120,21 @@ internal sealed class BarController : IDisposable
         UpdateVisibility();
     }
 
+    /// <summary>The next meeting (or none). Call again every so often so "in 2 min" stays true.</summary>
+    public void SetMeeting(Meeting? meeting)
+    {
+        _meeting = meeting;
+        Render();
+        UpdateVisibility();
+    }
+
+    /// <summary>
+    /// Before a call: from 2 minutes before an online meeting until 10 minutes after it starts, the bar shows it
+    /// with a Join button. Once you're in the call the bar shows the call instead.
+    /// </summary>
+    private bool MeetingSoon(DateTimeOffset now) =>
+        _meeting is { Join: not null } m && !_live.InCall && m.Start - now <= TimeSpan.FromMinutes(2) && now - m.Start <= NextMeeting.LateJoin && now < m.End;
+
     public void Update(LiveSnapshot live, MicStatus mic)
     {
         _live = live;
@@ -118,7 +145,10 @@ internal sealed class BarController : IDisposable
 
     private void Render()
     {
-        var state = BarState.Compute(_live, _mic, _displayName, DateTimeOffset.Now);
+        var now = DateTimeOffset.Now;
+        var soon = MeetingSoon(now);
+        var meetingText = soon ? $"{_meeting!.Title} · {NextMeeting.When(_meeting, now)}" : null;
+        var state = BarState.Compute(_live, _mic, _displayName, now, meeting: meetingText, canJoin: soon);
         _window.View.Render(state, _muteKey);
         if (_notice is not null)
         {
@@ -128,7 +158,7 @@ internal sealed class BarController : IDisposable
 
     private void UpdateVisibility()
     {
-        var wanted = _live.InCall || _settings.AlwaysShowBar || DateTimeOffset.Now < _peekUntil;
+        var wanted = _live.InCall || _settings.AlwaysShowBar || DateTimeOffset.Now < _peekUntil || MeetingSoon(DateTimeOffset.Now);
 
         // Watch for fullscreen only while the bar would be up.
         if (wanted && _settings.HideInFullscreen)

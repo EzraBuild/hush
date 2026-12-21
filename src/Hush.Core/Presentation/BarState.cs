@@ -21,7 +21,13 @@ public sealed record BarState(
     string Timer,
     string Spoken)
 {
-    public static BarState Compute(LiveSnapshot live, MicStatus mic, Func<AppUse, string> name, DateTimeOffset now, bool lensoLive = false)
+    /// <summary>"Design sync · in 2 min", shown before a call; null when there's nothing to show.</summary>
+    public string? Meeting { get; init; }
+
+    /// <summary>The meeting has a link we can open.</summary>
+    public bool CanJoin { get; init; }
+
+    public static BarState Compute(LiveSnapshot live, MicStatus mic, Func<AppUse, string> name, DateTimeOffset now, bool lensoLive = false, string? meeting = null, bool canJoin = false)
     {
         var tone = mic switch
         {
@@ -40,7 +46,9 @@ public sealed record BarState(
         var camApps = live.Camera.Select(name).Distinct().ToList();
         var apps = micApps.Count > 0 ? StatusText.JoinNames(micApps)
             : camApps.Count > 0 ? StatusText.JoinNames(camApps)
-            : live.InCall ? "Call ending" : "No call";
+            : live.InCall ? "Call ending"
+            : meeting is not null ? string.Empty // before a meeting, the meeting says it all
+            : "No call";
 
         var timer = live.CallStartedAt is { } start ? StatusText.Clock(now - start) : string.Empty;
         var cameraLabel = lensoLive ? "LENSO" : "CAM";
@@ -69,6 +77,15 @@ public sealed record BarState(
             spoken.Add($"call {StatusText.Duration(now - s)}");
         }
 
-        return new BarState(live.InCall, tone, status, apps, live.CameraInUse, cameraLabel, timer, string.Join(". ", spoken) + ".");
+        if (meeting is not null)
+        {
+            spoken.Add($"Next meeting: {meeting}");
+        }
+
+        return new BarState(live.InCall, tone, status, apps, live.CameraInUse, cameraLabel, timer, string.Join(". ", spoken) + ".")
+        {
+            Meeting = meeting,
+            CanJoin = meeting is not null && canJoin,
+        };
     }
 }

@@ -57,6 +57,24 @@ public class BarStateTests
     }
 
     [Fact]
+    public void Upcoming_meeting_is_shown_and_spoken_with_join()
+    {
+        var s = BarState.Compute(LiveSnapshot.Empty, MicStatus.Live, a => a.Name, T0, meeting: "Design sync · in 2 min", canJoin: true);
+        Assert.Equal("Design sync · in 2 min", s.Meeting);
+        Assert.True(s.CanJoin);
+        Assert.Equal(string.Empty, s.Apps); // no "No call" next to the meeting
+        Assert.EndsWith("Next meeting: Design sync · in 2 min.", s.Spoken);
+    }
+
+    [Fact]
+    public void No_meeting_means_no_join()
+    {
+        var s = BarState.Compute(LiveSnapshot.Empty, MicStatus.Live, a => a.Name, T0, canJoin: true);
+        Assert.Null(s.Meeting);
+        Assert.False(s.CanJoin);
+    }
+
+    [Fact]
     public void Grace_period_says_the_call_is_ending()
     {
         var s = BarState.Compute(new LiveSnapshot([], [], true, T0), MicStatus.Live, a => a.Name, T0.AddSeconds(3));
