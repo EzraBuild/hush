@@ -36,6 +36,9 @@ internal sealed class MicSessionWatcher : IDisposable
     /// <summary>Everything was torn down and is about to be reported again. Raised on the audio thread.</summary>
     public event Action? Reset;
 
+    /// <summary>A rebuild finished (sessions re-reported, or none left). Raised on the audio thread.</summary>
+    public event Action? Rebuilt;
+
     /// <summary>A device appeared, disappeared, changed state or became the default capture device. Raised on the audio thread.</summary>
     public event Action? DevicesChanged;
 
@@ -67,6 +70,8 @@ internal sealed class MicSessionWatcher : IDisposable
             StopCore();
             Start();
         }
+
+        Rebuilt?.Invoke();
     }
 
     private void QueueRebuild()

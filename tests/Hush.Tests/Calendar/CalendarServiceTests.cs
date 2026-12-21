@@ -105,6 +105,55 @@ public sealed class CalendarServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_calendar_that_cannot_be_read_is_not_saved()
+    {
+        // Review finding: an unparseable file (starts like a calendar, isn't one) was reported as connected.
+        _server.Reply(HttpStatusCode.OK, "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\n");
+        using var service = Service();
+        var (ok, message) = await service.ConnectAsync(Link);
+        Assert.False(ok);
+        Assert.Contains("couldn't read", message);
+        Assert.False(service.HasLink);
+    }
+
+    [Fact]
+    public async Task Removing_the_calendar_during_a_download_keeps_it_removed()
+    {
+        // Review finding: a refresh finishing after Remove brought the calendar (and its cache) back.
+        _server.Reply(HttpStatusCode.OK, Good);
+        using var service = Service();
+        await service.ConnectAsync(Link);
+        _server.Hold();
+        var refresh = service.RefreshAsync();
+        service.Disconnect();
+        _server.Release();
+        await refresh;
+        Assert.Equal(CalendarStatus.NotConnected, service.State.Status);
+        Assert.Empty(service.State.Meetings);
+        Assert.False(File.Exists(Path.Combine(_folder, "calendar.cache")));
+        Assert.False(service.HasLink);
+    }
+
+    [Fact]
+    public async Task A_link_that_cannot_be_saved_reports_why_instead_of_throwing()
+    {
+        // Review finding: a failed write escaped as an exception and left Settings stuck on "Checking…".
+        File.WriteAllText(_folder, "a file where the folder should be");
+        try
+        {
+            _server.Reply(HttpStatusCode.OK, Good);
+            using var service = Service();
+            var (ok, message) = await service.ConnectAsync(Link);
+            Assert.False(ok);
+            Assert.Contains("couldn't save", message);
+        }
+        finally
+        {
+            File.Delete(_folder);
+        }
+    }
+
+    [Fact]
     public async Task Bad_pasted_text_never_reaches_the_network()
     {
         using var service = Service();
@@ -118,6 +167,7 @@ public sealed class CalendarServiceTests : IDisposable
         private HttpStatusCode _code = HttpStatusCode.OK;
         private string _body = string.Empty;
         private bool _fail;
+        private TaskCompletionSource? _hold;
 
         public int Requests { get; private set; }
 
@@ -130,15 +180,24 @@ public sealed class CalendarServiceTests : IDisposable
 
         public void Fail() => _fail = true;
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        public void Hold() => _hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Release() => _hold?.TrySetResult();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests++;
+            if (_hold is not null)
+            {
+                await _hold.Task;
+            }
+
             if (_fail)
             {
                 throw new HttpRequestException("No such host");
             }
 
-            return Task.FromResult(new HttpResponseMessage(_code) { Content = new StringContent(_body) });
+            return new HttpResponseMessage(_code) { Content = new StringContent(_body) };
         }
     }
 }

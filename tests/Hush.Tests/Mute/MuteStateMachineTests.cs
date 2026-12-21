@@ -73,8 +73,40 @@ public class MuteStateMachineTests
     {
         var m = Machine(new MuteSettings(Target: MuteTarget.DefaultMic), Mic("a", isDefault: true), Mic("b"));
         Obey(m, m.Toggle());
-        m.SetInUse(new HashSet<string> { "b" }); // Discord records from the second mic
+        m.SetInUse(new HashSet<string> { "b" }); // Discord records from the second mic (commands not run yet)
         Assert.Equal(MicStatus.Live, m.Status);
+    }
+
+    [Fact]
+    public void Default_only_still_mutes_a_mic_an_app_is_recording_from()
+    {
+        // Review finding: the key did nothing while Zoom used a live non-default mic.
+        var m = Machine(new MuteSettings(Target: MuteTarget.DefaultMic), Mic("a", muted: true, isDefault: true), Mic("usb"));
+        m.SetInUse(new HashSet<string> { "usb" });
+        Assert.Equal(MicStatus.Live, m.Status);
+        var commands = m.Toggle();
+        Assert.Contains(new SetMute("usb", true), commands);
+        Obey(m, commands);
+        Assert.Equal(MicStatus.Muted, m.Status);
+    }
+
+    [Fact]
+    public void An_app_picking_up_another_mic_while_you_are_muted_gets_muted_too()
+    {
+        var m = Machine(new MuteSettings(Target: MuteTarget.DefaultMic), Mic("a", isDefault: true), Mic("usb"));
+        Obey(m, m.Toggle());
+        Assert.Equal([new SetMute("usb", true)], m.SetInUse(new HashSet<string> { "usb" }));
+    }
+
+    [Fact]
+    public void Outside_unmute_of_a_mic_in_use_is_fought_even_if_not_targeted()
+    {
+        var m = Machine(new MuteSettings(Target: MuteTarget.DefaultMic), Mic("a", isDefault: true), Mic("usb"));
+        Obey(m, m.SetInUse(new HashSet<string> { "usb" }));
+        Obey(m, m.Toggle());
+        var (commands, notice) = m.Observed("usb", false, byHush: false);
+        Assert.Equal(MuteNotice.ReMuted, notice);
+        Assert.Equal([new SetMute("usb", true)], commands);
     }
 
     [Fact]
@@ -196,6 +228,54 @@ public class MuteStateMachineTests
         Obey(m, m.Toggle());
         Assert.Empty(m.ChangeSettings(new MuteSettings(Mode: MuteMode.PushToMute)));
         Assert.Equal(MicStatus.Muted, m.Status);
+    }
+
+    [Fact]
+    public void Push_to_talk_then_push_to_mute_goes_live()
+    {
+        // Review finding: the push-to-talk mute carried over into push-to-mute, whose resting state is live.
+        var m = Machine(new MuteSettings(Mode: MuteMode.PushToTalk), Mic("a"));
+        Assert.Equal(MicStatus.Muted, m.Status);
+        var commands = m.ChangeSettings(new MuteSettings(Mode: MuteMode.PushToMute));
+        Assert.Equal([new SetMute("a", false)], commands);
+    }
+
+    [Fact]
+    public void A_held_key_does_not_survive_a_mode_change()
+    {
+        var m = Machine(new MuteSettings(Mode: MuteMode.PushToTalk), Mic("a"));
+        Obey(m, m.KeyDown());
+        Obey(m, m.ChangeSettings(new MuteSettings(Mode: MuteMode.PushToMute))); // hook recreated while held
+        Assert.False(m.KeyHeld);
+        Assert.Equal([new SetMute("a", true)], m.KeyDown()); // not ignored as a repeat
+    }
+
+    [Fact]
+    public void Release_gives_back_only_what_hush_changed()
+    {
+        // Review finding: quitting push-to-talk unmuted a webcam mic the user had muted themselves.
+        var m = new MuteStateMachine(new MuteSettings(Mode: MuteMode.PushToTalk));
+        Obey(m, m.SetDevices([Mic("headset"), Mic("webcam", muted: true)]));
+        Assert.Equal(MicStatus.Muted, m.Status);
+        Assert.Equal([new SetMute("headset", false)], m.Release());
+    }
+
+    [Fact]
+    public void Release_after_talking_still_restores_the_original_state()
+    {
+        var m = new MuteStateMachine(new MuteSettings(Mode: MuteMode.PushToTalk));
+        Obey(m, m.SetDevices([Mic("a"), Mic("b", muted: true)]));
+        Obey(m, m.KeyDown()); // talking: Hush unmutes both, including the user's muted b
+        Obey(m, m.KeyUp());
+        Obey(m, m.KeyDown());
+        Assert.Equal([new SetMute("b", true)], m.Release()); // a is already live as it was; b goes back to muted
+    }
+
+    [Fact]
+    public void Release_is_empty_when_hush_never_changed_anything()
+    {
+        var m = Machine(null, Mic("a"), Mic("b", muted: true));
+        Assert.Empty(m.Release());
     }
 
     [Fact]

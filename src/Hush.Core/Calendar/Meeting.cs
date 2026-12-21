@@ -40,27 +40,41 @@ public static class CalendarParser
         var start = new CalDateTime(from.UtcDateTime.AddDays(-1), CalDateTime.UtcTzId, true);
         var end = new CalDateTime(to.UtcDateTime, CalDateTime.UtcTzId, true);
         var meetings = new List<Meeting>();
-        foreach (var occurrence in Ical.Net.CollectionExtensions.TakeWhileBefore(calendar.GetOccurrences(start), end))
+        foreach (var e in calendar.Events)
         {
-            if (occurrence.Source is not CalendarEvent e || e.IsAllDay || !occurrence.Period.StartTime.HasTime
-                || string.Equals(e.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase))
+            // Expand each event on its own, so one broken recurrence can't hide the rest of the calendar.
+            List<Ical.Net.DataTypes.Occurrence> occurrences;
+            try
             {
+                occurrences = Ical.Net.CollectionExtensions.TakeWhileBefore(e.GetOccurrences(start), end).ToList();
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FormatException or OverflowException)
+            {
+                Diagnostics.Log.Warn($"Skipped a calendar event that couldn't be expanded ({ex.GetType().Name})");
                 continue;
             }
 
-            var s = new DateTimeOffset(DateTime.SpecifyKind(occurrence.Period.StartTime.AsUtc, DateTimeKind.Utc));
-            var f = occurrence.Period.EffectiveEndTime is { } endTime
-                ? new DateTimeOffset(DateTime.SpecifyKind(endTime.AsUtc, DateTimeKind.Utc))
-                : s.AddMinutes(30);
-            if (f <= from || s >= to)
+            foreach (var occurrence in occurrences)
             {
-                continue;
-            }
+                if (e.IsAllDay || !occurrence.Period.StartTime.HasTime || string.Equals(e.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
 
-            var conference = ConferenceProperties
-                .Select(name => e.Properties.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))?.Value?.ToString());
-            var join = JoinLinks.Find([.. conference, e.Url?.ToString(), e.Location, e.Description]);
-            meetings.Add(new Meeting(string.IsNullOrWhiteSpace(e.Summary) ? "Meeting" : e.Summary.Trim(), s, f, join));
+                var s = new DateTimeOffset(DateTime.SpecifyKind(occurrence.Period.StartTime.AsUtc, DateTimeKind.Utc));
+                var f = occurrence.Period.EffectiveEndTime is { } endTime
+                    ? new DateTimeOffset(DateTime.SpecifyKind(endTime.AsUtc, DateTimeKind.Utc))
+                    : s.AddMinutes(30);
+                if (f <= from || s >= to)
+                {
+                    continue;
+                }
+
+                var conference = ConferenceProperties
+                    .Select(name => e.Properties.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))?.Value?.ToString());
+                var join = JoinLinks.Find([.. conference, e.Url?.ToString(), e.Location, e.Description]);
+                meetings.Add(new Meeting(string.IsNullOrWhiteSpace(e.Summary) ? "Meeting" : e.Summary.Trim(), s, f, join));
+            }
         }
 
         return meetings.OrderBy(m => m.Start).ThenBy(m => m.Title, StringComparer.Ordinal).ToList();
@@ -78,6 +92,10 @@ public static class NextMeeting
 
     public static Meeting? Pick(IReadOnlyList<Meeting> meetings, DateTimeOffset now) =>
         meetings.FirstOrDefault(m => m.End > now && m.Start >= now - LateJoin && m.Start <= now + Horizon);
+
+    /// <summary>The next meeting you can join (has a Zoom, Meet or Teams link), skipping blocks like "Focus time".</summary>
+    public static Meeting? PickOnline(IReadOnlyList<Meeting> meetings, DateTimeOffset now) =>
+        meetings.FirstOrDefault(m => m.Join is not null && m.End > now && m.Start >= now - LateJoin && m.Start <= now + Horizon);
 
     /// <summary>"now", "in 5 min", "at 14:30", "tomorrow at 09:00".</summary>
     public static string When(Meeting meeting, DateTimeOffset now, TimeZoneInfo? zone = null)

@@ -6,7 +6,7 @@ How each result was obtained:
 
 - **Live**: run on this PC with real devices (see the spikes and PRs for logs).
 - **CI**: run on a clean GitHub Windows runner on every PR.
-- **Unit**: covered by `tests/Hush.Tests` (198 tests).
+- **Unit**: covered by `tests/Hush.Tests` (215 tests).
 - **Not yet**: needs a real call with another person or device. See "Ezra's 10-minute check" below.
 
 ## Meeting apps
@@ -31,7 +31,7 @@ Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture
 | Case | Result | How |
 | --- | --- | --- |
 | Key mutes every mic | Pass | Live: both mics muted=True after Ctrl+Alt+Shift+M |
-| Default mic only (setting) | Pass | Unit |
+| Default mic only (setting) | Pass; a mic an app is recording from is muted too, whatever the setting | Unit + Live (app on the non-default DroidCam mic: muted by the key) |
 | Another app unmutes while you're muted | Re-muted in 0.4 to 6.4 ms, "Kept you muted" on the bar | Live |
 | Default mic changes mid-call | New default muted 2.4 to 2.8 ms after the event | Live (spike 2) |
 | Headset plugged in / Bluetooth reconnects | New mic muted 2.1 ms after it became active | Live (simulated by disabling and re-enabling a mic) |
@@ -40,7 +40,9 @@ Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture
 | Mute fails (device refuses) | Bar stays LIVE; the next press tries again | Unit |
 | Push-to-talk (Right Ctrl) | Muted at rest, live while held, muted on release | Live |
 | Push-to-mute | Live at rest, muted while held | Unit |
-| Quit in push-to-talk mode | Mic unmuted on quit | Live (`Hush.exe --quit`) |
+| Quit in push-to-talk mode | Each mic gets back the mute state it had before Hush changed it (a mic you had muted stays muted) | Live (`Hush.exe --quit`) + Unit |
+| Push-to-talk to push-to-mute | Goes live (push-to-talk's mute isn't kept); a held key doesn't carry over | Unit |
+| Mic unplugged mid-call | Cleared from the live state at once | Live (disabling the mic an app was using) |
 
 ## Edge cases
 
@@ -51,6 +53,9 @@ Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture
 | A mic used by two apps | Both listed, one timer | Unit |
 | Hotkey already taken | Falls back to a free key and says so; Settings shows why and offers a free key | Live (Win+Shift+A was taken on this PC) |
 | ICS link wrong or expired | "Your calendar link no longer works… paste the new one" | Live (local server, 404) + Unit (401/403/410) |
+| ICS link over plain http | Refused (the private link would travel unencrypted) | Unit |
+| ICS file can't be parsed | Not saved; says it couldn't be read | Unit |
+| Calendar removed during a download | Stays removed; no cache written back | Unit |
 | ICS link is a web page | "That link opened a web page, not a calendar" | Live + Unit |
 | Offline | Keeps the last meetings and says from when | Unit (fake server); encrypted cache Live |
 | Sleep and resume | The rebuild Hush runs on wake, run mid-call on real devices: the call keeps its start time, every mic stays muted, a mic that comes back is muted too | Live (no-UI harness running the real services). A real sleep cycle: Not yet |
@@ -77,7 +82,7 @@ Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture
 
 ## Unit tests
 
-198 tests (`dotnet test`). Line coverage of the logic the definition of done names:
+215 tests (`dotnet test`). Line coverage of the logic the definition of done names:
 
 | Area | Line coverage |
 | --- | --- |

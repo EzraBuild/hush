@@ -85,8 +85,9 @@ internal sealed class KeyCaptureBox : Button
         }
 
         var vk = KeyInterop.VirtualKeyFromKey(key);
+        // Push keys are single keys (the hook watches one key), so modifiers are only read for the mute key.
         var modifiers = HotkeyModifiers.None;
-        if (!isModifier)
+        if (!isModifier && !AllowSingleKey)
         {
             var m = Keyboard.Modifiers;
             if (m.HasFlag(ModifierKeys.Control))

@@ -46,6 +46,9 @@ public sealed class CalendarService : IDisposable
     private readonly Func<DateTimeOffset> _clock;
     private readonly object _refreshGate = new();
     private Task? _refreshing;
+
+    // Bumped by Disconnect, so a download that finishes afterwards is thrown away instead of bringing the calendar back.
+    private int _generation;
     private Timer? _timer;
     private string? _ics;
     private CalendarState _state = CalendarState.Disconnected;
@@ -92,15 +95,36 @@ public sealed class CalendarService : IDisposable
             return (false, error!);
         }
 
+        var generation = _generation;
         var (ics, state) = await FetchAsync(url).ConfigureAwait(false);
         if (ics is null)
         {
             return (false, state.Message);
         }
 
-        Directory.CreateDirectory(_folder);
-        await File.WriteAllBytesAsync(LinkPath, Secrets.Protect(url.ToString())).ConfigureAwait(false);
-        Accept(ics);
+        // Only keep a link whose calendar can actually be read.
+        if (ParseSafely(ics) is null)
+        {
+            return (false, "That link returned a calendar Hush couldn't read. Check it's the private iCal link.");
+        }
+
+        if (generation != _generation)
+        {
+            return (false, "The calendar was removed while it was being checked.");
+        }
+
+        try
+        {
+            Directory.CreateDirectory(_folder);
+            await File.WriteAllBytesAsync(LinkPath, Secrets.Protect(url.ToString())).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Log.Error("Couldn't save the calendar link", ex);
+            return (false, $"Hush couldn't save the link on this PC ({ex.Message}).");
+        }
+
+        Accept(ics, generation);
         _timer ??= new Timer(_ => _ = RefreshAsync(), null, RefreshEvery, RefreshEvery);
         Log.Info("Calendar connected");
         return (true, _state.Message);
@@ -109,6 +133,7 @@ public sealed class CalendarService : IDisposable
     /// <summary>Forgets the link and the cached calendar.</summary>
     public void Disconnect()
     {
+        Interlocked.Increment(ref _generation);
         _timer?.Dispose();
         _timer = null;
         TryDelete(LinkPath);
@@ -135,6 +160,7 @@ public sealed class CalendarService : IDisposable
 
     private async Task RefreshCoreAsync()
     {
+        var generation = _generation;
         var url = ReadLink();
         if (url is null)
         {
@@ -150,9 +176,14 @@ public sealed class CalendarService : IDisposable
         }
 
         var (ics, failure) = await FetchAsync(url).ConfigureAwait(false);
+        if (generation != _generation)
+        {
+            return; // the calendar was removed while this was downloading
+        }
+
         if (ics is not null)
         {
-            Accept(ics);
+            Accept(ics, generation);
         }
         else
         {
@@ -236,8 +267,13 @@ public sealed class CalendarService : IDisposable
         return Encoding.UTF8.GetString(buffer.ToArray());
     }
 
-    private void Accept(string ics)
+    private void Accept(string ics, int generation)
     {
+        if (generation != _generation)
+        {
+            return;
+        }
+
         var meetings = ParseSafely(ics);
         if (meetings is null)
         {

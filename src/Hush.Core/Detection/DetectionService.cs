@@ -38,6 +38,9 @@ public sealed class DetectionService : IDisposable
             Publish();
         };
         _mic.Reset += () => _tracker.ClearMic();
+
+        // A rebuild that finds no sessions raises no other event; without this the bar could keep showing a call.
+        _mic.Rebuilt += Publish;
         _mic.DevicesChanged += () => DevicesChanged?.Invoke();
         _camera.Changed += uses =>
         {
@@ -132,8 +135,9 @@ public sealed class DetectionService : IDisposable
         Changed?.Invoke(snapshot);
     }
 
+    // Device IDs are included: two mics can share a friendly name, and mute judges the one actually in use.
     private static string Signature(LiveSnapshot s) =>
-        $"{s.InCall}|{s.CallStartedAt:O}|{string.Join(";", s.Mic.Select(a => $"{a.Name}:{string.Join(",", a.Devices)}"))}|{string.Join(";", s.Camera.Select(a => $"{a.Name}:{string.Join(",", a.Devices)}"))}";
+        $"{s.InCall}|{s.CallStartedAt:O}|{string.Join(";", s.Mic.Select(a => $"{a.Name}:{string.Join(",", a.DeviceIds)}"))}|{string.Join(";", s.Camera.Select(a => $"{a.Name}:{string.Join(",", a.Devices)}"))}";
 
     public void Dispose()
     {

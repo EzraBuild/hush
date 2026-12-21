@@ -203,6 +203,10 @@ public partial class App : Application
         if (free is not null && _hotkeys.RegisterToggle(free, OnTogglePressed) is null)
         {
             _toggleKey = free;
+
+            // Save it, so Settings shows the key that really works (and a later change restores this one).
+            _settings = _settings with { MuteKey = free.ToString() };
+            _store.Save(_settings);
             Log.Info($"Mute key fell back to {free}");
             _tray?.Notify($"Mute key is {free}", $"{wanted} is used by another app, so Hush uses {free}. You can change it in Settings.");
             return null;
@@ -225,6 +229,13 @@ public partial class App : Application
         if (_settings.Mode != MuteMode.Toggle)
         {
             var push = Hotkey.Parse(_settings.PushKey) ?? Hotkey.DefaultPushToTalk;
+            if (push.Modifiers != HotkeyModifiers.None)
+            {
+                // The hook watches one key; a saved "Ctrl+Space" would fire on plain Space. Use the bare key, and say so.
+                Log.Warn($"Push key {push} has modifiers; using {Hotkey.KeyName(push.Key)} alone");
+                push = push with { Modifiers = HotkeyModifiers.None };
+            }
+
             _pushToTalk = new PushToTalkHook(push, t => _mute?.KeyDown(t), t => _mute?.KeyUp(t));
             Log.Info($"{(_settings.Mode == MuteMode.PushToTalk ? "Push to talk" : "Push to mute")} key: {push}");
         }
@@ -234,6 +245,7 @@ public partial class App : Application
     private (string? Problem, Hotkey? Suggestion) TryMuteKey(Hotkey key)
     {
         _hotkeys ??= new HotkeyManager();
+        var previous = _toggleKey; // the key that really works now (may be a startup fallback)
         var problem = _hotkeys.RegisterToggle(key, OnTogglePressed);
         if (problem is null)
         {
@@ -243,7 +255,13 @@ public partial class App : Application
             return (null, null);
         }
 
-        RegisterMuteKey(fallBack: false); // put the old key back
+        // Put back exactly the key that was working, not whatever settings say.
+        _toggleKey = previous is not null && _hotkeys.RegisterToggle(previous, OnTogglePressed) is null ? previous : null;
+        if (_toggleKey is null && previous is not null)
+        {
+            Log.Error($"Couldn't restore the mute key {previous}");
+        }
+
         return (problem, _hotkeys.SuggestFree(key));
     }
 
@@ -360,10 +378,12 @@ public partial class App : Application
     {
         var now = DateTimeOffset.Now;
         _nextMeeting = NextMeeting.Pick(_calendarState.Meetings, now);
-        _bar?.SetMeeting(_nextMeeting);
+
+        // The bar and the reminder care about meetings you can join, so a "Focus time" block can't hide them.
+        _bar?.SetMeeting(NextMeeting.PickOnline(_calendarState.Meetings, now));
 
         // One reminder per online meeting, a minute before it starts.
-        if (_reminder.Due(_nextMeeting, now) is { Join: not null } m)
+        if (_reminder.Due(_calendarState.Meetings, now) is { Join: not null } m)
         {
             Log.Info($"Meeting reminder ({m.Join.Provider})");
             _tray?.Notify($"{m.Title} {NextMeeting.When(m, now)}", $"Click to join on {m.Join.Provider}.", () => Join(m));
@@ -435,9 +455,10 @@ public partial class App : Application
 
         yield return TrayMenuItem.Line;
         yield return new TrayMenuItem($"Next: {NextMeeting.Describe(m, DateTimeOffset.Now)}", Enabled: false);
-        if (m.Join is not null)
+        if (NextMeeting.PickOnline(_calendarState.Meetings, DateTimeOffset.Now) is { Join: not null } online)
         {
-            yield return new TrayMenuItem($"Join on {m.Join.Provider}", () => Join(m));
+            var label = online == m ? $"Join on {online.Join.Provider}" : $"Join {online.Title} on {online.Join.Provider}";
+            yield return new TrayMenuItem(label, () => Join(online));
         }
     }
 

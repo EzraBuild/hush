@@ -22,6 +22,12 @@ public static class IcsLink
             return (null, "That doesn't look like a web link. It should start with https:// or webcal://.");
         }
 
+        if (url.Scheme == Uri.UriSchemeHttp)
+        {
+            // A private calendar link is a secret; over http it (and the whole calendar) would travel unencrypted.
+            return (null, "Use the https:// version of the link. Over http your private link would be sent unencrypted.");
+        }
+
         if (url.Host.EndsWith("calendar.google.com", StringComparison.OrdinalIgnoreCase) && url.AbsolutePath.Contains("/embed", StringComparison.OrdinalIgnoreCase))
         {
             return (null, "That's Google's embed link. Use the \"Secret address in iCal format\" instead.");

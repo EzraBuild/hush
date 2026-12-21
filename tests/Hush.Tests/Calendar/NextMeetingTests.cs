@@ -29,6 +29,17 @@ public class NextMeetingTests
     }
 
     [Fact]
+    public void The_next_online_meeting_skips_blocks_without_a_link()
+    {
+        // Review finding: "Focus time" sorted first and hid the standup's Join.
+        var focus = new Meeting("Focus time", Now.AddMinutes(5), Now.AddHours(2), null);
+        var standup = new Meeting("Zoom standup", Now.AddMinutes(5), Now.AddMinutes(20), new JoinLink("Zoom", "https://zoom.us/j/1"));
+        Assert.Equal("Focus time", NextMeeting.Pick([focus, standup], Now)?.Title);
+        Assert.Equal("Zoom standup", NextMeeting.PickOnline([focus, standup], Now)?.Title);
+        Assert.Null(NextMeeting.PickOnline([focus], Now));
+    }
+
+    [Fact]
     public void Nothing_beyond_twelve_hours_and_nothing_finished()
     {
         Assert.Null(NextMeeting.Pick([At("Done", -60), At("Tomorrow evening", 60 * 13)], Now));
