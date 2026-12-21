@@ -39,6 +39,9 @@ Wait-For "update 0.1.1 downloaded" { Select-String -Path $log -Pattern "Update 0
 # 3. Quit: the update installs after Hush exits. Start again: it's 0.1.1.
 & $exe --quit
 Wait-For "files updated to 0.1.1" { (Test-Path $exe) -and ((Version-Of $exe) -eq "0.1.1") } 90
+# The new files can land before Velopack's updater has finished; start only once it has exited.
+Wait-For "updater finished" { -not (Get-Process -Name Update -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app*" }) } 90
+Start-Sleep -Seconds 1
 Start-Process $exe
 Wait-For "Hush 0.1.1 starting" { Select-String -Path $log -Pattern "Hush 0.1.1 starting" -Quiet }
 & $exe --quit

@@ -18,9 +18,11 @@ Updated 13 December 2026.
 - #10 Calendar: paste a private ICS link (Google secret address, Outlook published calendar); stored encrypted (DPAPI) with an encrypted offline copy; refreshed every 5 min, on wake and when the network returns; recurrences and time zones (IANA and Windows names) via Ical.Net; Zoom, Meet and Teams join links found in conference fields, location or description. The bar shows "Design sync · in 2 min" with JOIN from 2 min before an online meeting; a notification 1 min before (click to join); next meeting and Join in the tray. Clear states: not connected, dead link, web page instead of a calendar, offline with the last copy.
 - #11 lenso: when lenso's receiver is running (pid in %LOCALAPPDATA%\Lenso\runtime.json), Hush asks its local /api/status every 5 s; camera.in_use counts as camera on and the bar says LENSO, even though Windows' camera monitor can't see lenso's virtual camera. Reads only the port and pid, never the token. No lenso, no requests.
 - #12 Installer and auto-update (Velopack 1.2.161): Hush-win-Setup.exe is 10.0 MB (2.8 MB update package), installs per user without admin to %LOCALAPPDATA%\Hush, Start menu shortcut, installs the .NET 8 Desktop Runtime if missing. Checks for updates a minute after start and daily (and from the tray), downloads in the background, installs on "Restart to update" or when Hush quits. Uninstall removes the startup entry. CI builds the installer and runs an install, update 0.1.0 to 0.1.1 and uninstall smoke test on every PR.
+- #13 Tests and test matrix: docs/TESTING.md (per-app matrix, edge cases, budgets, coverage, a 10-minute check for Ezra). 181 unit tests; mute state machine 93.5% and ICS parsing 91.7% line coverage. Final budgets: 17.0 MB idle / 23.9 MB in a call, 0.000% idle CPU, 3.2 ms key in a call, 10.0 MB installer. Tests no longer write into the user's real log.
 
 ## Not done
-- The v1 build (#13 to #14).
+- #14 Landing page, README and launch drafts.
+- The live per-app test matrix in docs/TESTING.md (needs a real call with a second device).
 
 ## Risks
 - The first mute after the mic has been idle for a while can take ~48 ms on this laptop's Intel mic: the device waking, measured outside Hush too. In a call the mic is awake and the key takes ~3 ms.
@@ -32,4 +34,5 @@ Updated 13 December 2026.
 - Private bytes are ~50 MB in a call (Task Manager memory ~23 MB). The budget is measured as Task Manager memory.
 
 ## What Ezra must do himself
+- Run the 10-minute check in docs/TESTING.md: one real call each in Zoom, Teams, Meet (Chrome and Edge), Discord, a Slack huddle and WhatsApp, with a phone as the other person.
 - Updates come from GitHub Releases of EzraBuild/hush. While the repo is private, update checks fail quietly ("Couldn't check for updates"). To turn updates on: make the repo public and publish a release (vpk upload github, or attach the Releases/ files to a GitHub release). Both are your call.
