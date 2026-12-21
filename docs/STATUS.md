@@ -1,6 +1,6 @@
 # Status
 
-Updated 13 December 2026.
+Updated 21 December 2026. **v1 is built** (issues #1 to #14 closed). What's left needs a real call or a decision from Ezra.
 
 ## Done
 - Competition checked: [COMPETITION.md](COMPETITION.md). Nothing does the whole job; the free, open-source slot is empty.
@@ -20,9 +20,10 @@ Updated 13 December 2026.
 - #12 Installer and auto-update (Velopack 1.2.161): Hush-win-Setup.exe is 10.0 MB (2.8 MB update package), installs per user without admin to %LOCALAPPDATA%\Hush, Start menu shortcut, installs the .NET 8 Desktop Runtime if missing. Checks for updates a minute after start and daily (and from the tray), downloads in the background, installs on "Restart to update" or when Hush quits. Uninstall removes the startup entry. CI builds the installer and runs an install, update 0.1.0 to 0.1.1 and uninstall smoke test on every PR.
 - #13 Tests and test matrix: docs/TESTING.md (per-app matrix, edge cases, budgets, coverage, a 10-minute check for Ezra). 181 unit tests; mute state machine 93.5% and ICS parsing 91.7% line coverage. Final budgets: 17.0 MB idle / 23.9 MB in a call, 0.000% idle CPU, 3.2 ms key in a call, 10.0 MB installer. Tests no longer write into the user's real log.
 
+- #14 Landing page, README and launch drafts: `site/` (static, design language, real product renders, light and dark), checked headlessly at 1440, 1024 and 390 px with a clean console and no overflow; README with install, privacy and build steps; MIT LICENSE; drafts in docs/launch (GIF plan, Show HN, three subreddits, Product Hunt, X). Nothing deployed or posted.
+
 ## Not done
-- #14 Landing page, README and launch drafts.
-- The live per-app test matrix in docs/TESTING.md (needs a real call with a second device).
+- The live per-app test matrix in docs/TESTING.md: one real call each in Zoom, Teams, Meet, Discord, Slack and WhatsApp, with a second device as the other person.
 
 ## Risks
 - The first mute after the mic has been idle for a while can take ~48 ms on this laptop's Intel mic: the device waking, measured outside Hush too. In a call the mic is awake and the key takes ~3 ms.
@@ -35,4 +36,5 @@ Updated 13 December 2026.
 
 ## What Ezra must do himself
 - Run the 10-minute check in docs/TESTING.md: one real call each in Zoom, Teams, Meet (Chrome and Edge), Discord, a Slack huddle and WhatsApp, with a phone as the other person.
+- Decide when to make the repo public, publish v0.1.0, deploy the landing page and post the launch drafts (checklist in docs/launch/README.md). None of that has been done.
 - Updates come from GitHub Releases of EzraBuild/hush. While the repo is private, update checks fail quietly ("Couldn't check for updates"). To turn updates on: make the repo public and publish a release (vpk upload github, or attach the Releases/ files to a GitHub release). Both are your call.
