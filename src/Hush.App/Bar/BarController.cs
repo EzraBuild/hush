@@ -30,6 +30,7 @@ internal sealed class BarController : IDisposable
     private readonly DispatcherTimer _noticeEnd = new() { Interval = TimeSpan.FromSeconds(4) };
     private string? _notice;
     private Meeting? _meeting;
+    private bool _lenso;
 
     public BarController(MuteService mute, Func<AppUse, string> displayName)
     {
@@ -135,6 +136,13 @@ internal sealed class BarController : IDisposable
     private bool MeetingSoon(DateTimeOffset now) =>
         _meeting is { Join: not null } m && !_live.InCall && m.Start - now <= TimeSpan.FromMinutes(2) && now - m.Start <= NextMeeting.LateJoin && now < m.End;
 
+    /// <summary>The lenso camera is in use: label the camera LENSO.</summary>
+    public void SetLenso(bool inUse)
+    {
+        _lenso = inUse;
+        Render();
+    }
+
     public void Update(LiveSnapshot live, MicStatus mic)
     {
         _live = live;
@@ -148,7 +156,7 @@ internal sealed class BarController : IDisposable
         var now = DateTimeOffset.Now;
         var soon = MeetingSoon(now);
         var meetingText = soon ? $"{_meeting!.Title} · {NextMeeting.When(_meeting, now)}" : null;
-        var state = BarState.Compute(_live, _mic, _displayName, now, meeting: meetingText, canJoin: soon);
+        var state = BarState.Compute(_live, _mic, _displayName, now, _lenso && _live.CameraInUse, meetingText, soon);
         _window.View.Render(state, _muteKey);
         if (_notice is not null)
         {

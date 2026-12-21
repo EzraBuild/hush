@@ -15,6 +15,8 @@ public sealed class DetectionService : IDisposable
     private readonly CameraWatcher _camera;
     private readonly Timer _graceTimer;
     private string _lastSignature = string.Empty;
+    private IReadOnlyList<CameraUse> _windowsCameras = [];
+    private CameraUse? _extraCamera;
     private volatile LiveSnapshot _current = LiveSnapshot.Empty;
 
     public DetectionService(AudioThread audio, TimeSpan? callEndGrace = null)
@@ -39,7 +41,8 @@ public sealed class DetectionService : IDisposable
         _mic.DevicesChanged += () => DevicesChanged?.Invoke();
         _camera.Changed += uses =>
         {
-            _tracker.SetCamera(uses);
+            _windowsCameras = uses;
+            _tracker.SetCamera(AllCameras());
             Publish();
         };
     }
@@ -83,6 +86,19 @@ public sealed class DetectionService : IDisposable
 
         Publish();
     });
+
+    /// <summary>
+    /// A camera Windows' sensor monitor can't see (lenso's virtual camera is a DirectShow filter inside the app),
+    /// reported by its own source. Null clears it.
+    /// </summary>
+    public void SetExtraCamera(CameraUse? use) => _audio.Post(() =>
+    {
+        _extraCamera = use;
+        _tracker.SetCamera(AllCameras());
+        Publish();
+    });
+
+    private IEnumerable<CameraUse> AllCameras() => _extraCamera is null ? _windowsCameras : _windowsCameras.Append(_extraCamera);
 
     public void SetIgnoredApps(IEnumerable<string> names)
     {
