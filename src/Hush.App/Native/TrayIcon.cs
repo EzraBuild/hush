@@ -24,6 +24,7 @@ internal sealed class TrayIcon : IDisposable
     private const int NinKeySelect = 0x0401;
     private const int WmSettingChange = 0x001A;
     private const int WmDpiChanged = 0x02E0;
+    private const int WmClose = 0x0010;
     private const uint NimAdd = 0, NimModify = 1, NimDelete = 2, NimSetVersion = 4;
     private const uint NifMessage = 0x1, NifIcon = 0x2, NifTip = 0x4, NifInfo = 0x10, NifShowTip = 0x80;
 
@@ -35,6 +36,9 @@ internal sealed class TrayIcon : IDisposable
     private TrayGlyph _glyph = TrayGlyph.Idle;
     private string _tip = "Hush";
     private bool _added;
+
+    /// <summary>Someone asked Hush to close (e.g. taskkill without /F, or an installer). Quit cleanly.</summary>
+    public event Action? CloseRequested;
 
     public TrayIcon(Func<IReadOnlyList<TrayMenuItem>> menu, Action onActivate)
     {
@@ -130,6 +134,11 @@ internal sealed class TrayIcon : IDisposable
             }
 
             handled = true;
+        }
+        else if (msg == WmClose)
+        {
+            handled = true;
+            CloseRequested?.Invoke();
         }
         else if (msg == _taskbarCreated)
         {

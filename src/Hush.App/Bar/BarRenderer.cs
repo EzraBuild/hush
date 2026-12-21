@@ -5,6 +5,7 @@ using System.Windows.Media.Imaging;
 using Hush.Core.Detection;
 using Hush.Core.Mute;
 using Hush.Core.Presentation;
+using Hush.Core.Settings;
 
 namespace Hush.App.Bar;
 
@@ -41,6 +42,28 @@ internal static class BarRenderer
                 view.SetLevel(s.Level);
                 Save(view, Path.Combine(folder, $"bar-{s.Name}-{(light ? "light" : "dark")}.png"));
             }
+        }
+    }
+
+    /// <summary>The real Settings window content, both themes, for docs.</summary>
+    public static void RenderSettings(string folder, ResourceDictionary appResources)
+    {
+        Directory.CreateDirectory(folder);
+        foreach (var light in new[] { false, true })
+        {
+            Hush.App.Theme.Apply(appResources, light);
+            var window = new Hush.App.Settings.SettingsWindow(new AppSettings(), Hush.Core.AppInfo.Version, change => change(new AppSettings()), _ => (null, null), () => { });
+            var content = (FrameworkElement)window.Content;
+            window.Content = null;
+            var host = new System.Windows.Controls.Border { Background = (Brush)appResources["Bg"], Width = 600, Child = content };
+            host.Resources.MergedDictionaries.Add(appResources);
+            if (content is System.Windows.Controls.DockPanel dock && dock.Children[1] is System.Windows.Controls.ScrollViewer scroll)
+            {
+                scroll.VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled;
+            }
+
+            Save(host, Path.Combine(folder, $"settings-{(light ? "light" : "dark")}.png"));
+            window.Close();
         }
     }
 

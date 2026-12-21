@@ -1,0 +1,140 @@
+<Window x:Class="Hush.App.Settings.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:s="clr-namespace:Hush.App.Settings"
+        Title="Hush settings" Width="600" Height="760" MinWidth="520" MinHeight="420"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Bg}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <Style x:Key="Row" TargetType="Grid">
+      <Setter Property="Margin" Value="0,8" />
+    </Style>
+    <Style x:Key="RowLabel" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+      <Setter Property="Width" Value="130" />
+      <Setter Property="Foreground" Value="{DynamicResource Dim}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </Window.Resources>
+
+  <DockPanel>
+    <!-- Title bar line, mono, like the site's header. -->
+    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Hair}" BorderThickness="0,0,0,1" Padding="28,14">
+      <DockPanel>
+        <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Style="{StaticResource SectionLabel}" Text="v0.1.0" />
+        <TextBlock Style="{StaticResource SectionLabel}" Foreground="{DynamicResource Text}" Text="HUSH · SETTINGS" />
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+      <StackPanel Margin="28,24,28,32">
+
+        <!-- Two-tone headline: second phrase dimmed. -->
+        <TextBlock FontFamily="{StaticResource Sans}" FontSize="24" FontWeight="Medium" TextWrapping="Wrap" Margin="0,0,0,24">
+          <Run Foreground="{DynamicResource Text}" Text="Settings." />
+          <Run Foreground="{DynamicResource Dim}" Text="How Hush mutes you and shows you're live." />
+        </TextBlock>
+
+        <!-- 01 MUTE -->
+        <DockPanel Margin="0,8,0,4">
+          <TextBlock Style="{StaticResource SectionLabel}" Text="01  MUTE" />
+          <Rectangle Height="1" Fill="{DynamicResource Hair}" Margin="12,0,0,0" VerticalAlignment="Center" />
+        </DockPanel>
+
+        <Grid Style="{StaticResource Row}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+          <TextBlock x:Name="MuteKeyLabel" Style="{StaticResource RowLabel}" Text="Mute key" />
+          <s:KeyCaptureBox x:Name="MuteKeyBox" Grid.Column="1" AutomationProperties.LabeledBy="{Binding ElementName=MuteKeyLabel}" />
+        </Grid>
+        <StackPanel x:Name="KeyProblem" Visibility="Collapsed" Margin="130,0,0,8">
+          <TextBlock x:Name="KeyProblemText" Style="{StaticResource Body}" Foreground="{DynamicResource Accent}" AutomationProperties.LiveSetting="Assertive" />
+          <Button x:Name="UseSuggestion" Style="{StaticResource Primary}" HorizontalAlignment="Left" Margin="0,8,0,0" Content="Use it" />
+        </StackPanel>
+
+        <Grid Style="{StaticResource Row}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource RowLabel}" Text="Mode" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" AutomationProperties.Name="Mode">
+            <RadioButton x:Name="ModeToggle" GroupName="Mode" Style="{StaticResource Segment}" Content="Toggle" />
+            <RadioButton x:Name="ModePushToTalk" GroupName="Mode" Style="{StaticResource Segment}" Content="Push to talk" />
+            <RadioButton x:Name="ModePushToMute" GroupName="Mode" Style="{StaticResource Segment}" Content="Push to mute" />
+          </StackPanel>
+        </Grid>
+
+        <Grid x:Name="PushKeyRow" Style="{StaticResource Row}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+          <TextBlock x:Name="PushKeyLabel" Style="{StaticResource RowLabel}" Text="Hold key" />
+          <s:KeyCaptureBox x:Name="PushKeyBox" Grid.Column="1" AllowSingleKey="True" AutomationProperties.LabeledBy="{Binding ElementName=PushKeyLabel}" />
+        </Grid>
+
+        <Grid Style="{StaticResource Row}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource RowLabel}" Text="Mutes" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" AutomationProperties.Name="Which mics to mute">
+            <RadioButton x:Name="TargetAll" GroupName="Target" Style="{StaticResource Segment}" Content="Every mic" />
+            <RadioButton x:Name="TargetDefault" GroupName="Target" Style="{StaticResource Segment}" Content="Default mic only" />
+          </StackPanel>
+        </Grid>
+
+        <CheckBox x:Name="KeepMuted" Content="Keep me muted if another app unmutes my mic" />
+        <CheckBox x:Name="PressAppShortcut" Content="Also press the meeting app's own mute key (experimental)" />
+        <TextBlock Style="{StaticResource Hint}" Margin="26,0,0,8"
+                   Text="Zoom, Teams, Meet and Slack only. Their keys toggle, so the app's button can drift out of step. Hush's own mute is what counts." />
+
+        <!-- 02 BAR -->
+        <DockPanel Margin="0,24,0,4">
+          <TextBlock Style="{StaticResource SectionLabel}" Text="02  BAR" />
+          <Rectangle Height="1" Fill="{DynamicResource Hair}" Margin="12,0,0,0" VerticalAlignment="Center" />
+        </DockPanel>
+        <Grid Style="{StaticResource Row}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource RowLabel}" Text="Theme" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" AutomationProperties.Name="Theme">
+            <RadioButton x:Name="ThemeSystem" GroupName="Theme" Style="{StaticResource Segment}" Content="Like Windows" />
+            <RadioButton x:Name="ThemeDark" GroupName="Theme" Style="{StaticResource Segment}" Content="Dark" />
+            <RadioButton x:Name="ThemeLight" GroupName="Theme" Style="{StaticResource Segment}" Content="Light" />
+          </StackPanel>
+        </Grid>
+        <CheckBox x:Name="AlwaysShowBar" Content="Always show the bar (not only during calls)" />
+        <CheckBox x:Name="HideInFullscreen" Content="Hide the bar in fullscreen apps and slideshows" />
+        <CheckBox x:Name="HideFromScreenShare" Content="Hide the bar from screen shares and recordings" />
+        <CheckBox x:Name="ClickThrough" Content="Click-through (clicks pass through the bar)" />
+        <Button x:Name="ResetPosition" HorizontalAlignment="Left" Margin="0,8,0,0" Content="Move the bar back to the top centre" />
+
+        <!-- 03 FEEDBACK -->
+        <DockPanel Margin="0,24,0,4">
+          <TextBlock Style="{StaticResource SectionLabel}" Text="03  FEEDBACK" />
+          <Rectangle Height="1" Fill="{DynamicResource Hair}" Margin="12,0,0,0" VerticalAlignment="Center" />
+        </DockPanel>
+        <CheckBox x:Name="Sounds" Content="Play a short sound on mute and unmute" />
+        <CheckBox x:Name="Flash" Content="Flash the bar on mute and unmute" />
+        <CheckBox x:Name="CameraBorder" Content="Red border around the screen while a camera is on" />
+
+        <!-- 04 APPS -->
+        <DockPanel Margin="0,24,0,4">
+          <TextBlock Style="{StaticResource SectionLabel}" Text="04  APPS" />
+          <Rectangle Height="1" Fill="{DynamicResource Hair}" Margin="12,0,0,0" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock x:Name="IgnoredLabel" Style="{StaticResource Body}" Margin="0,8,0,6" Text="Never count these apps as a call (one name per line, as the bar shows it):" />
+        <TextBox x:Name="IgnoredApps" AcceptsReturn="True" Height="72" VerticalScrollBarVisibility="Auto" AutomationProperties.LabeledBy="{Binding ElementName=IgnoredLabel}" />
+
+        <!-- 05 GENERAL -->
+        <DockPanel Margin="0,24,0,4">
+          <TextBlock Style="{StaticResource SectionLabel}" Text="05  GENERAL" />
+          <Rectangle Height="1" Fill="{DynamicResource Hair}" Margin="12,0,0,0" VerticalAlignment="Center" />
+        </DockPanel>
+        <CheckBox x:Name="StartWithWindows" Content="Start Hush when I sign in to Windows" />
+        <CheckBox x:Name="CheckForUpdates" Content="Check for updates" />
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+          <Button x:Name="OpenLogs" Content="Open log folder" Margin="0,0,8,0" />
+        </StackPanel>
+        <TextBlock x:Name="SaveProblem" Style="{StaticResource Body}" Foreground="{DynamicResource Accent}" Visibility="Collapsed" Margin="0,12,0,0" />
+
+        <Border BorderBrush="{DynamicResource Hair}" BorderThickness="0,1,0,0" Margin="0,28,0,0" Padding="0,16,0,0">
+          <TextBlock Style="{StaticResource Hint}"
+                     Text="Hush never records or sends your audio. Your calendar link stays on this PC, encrypted. No telemetry." />
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

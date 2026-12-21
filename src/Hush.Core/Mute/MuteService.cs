@@ -281,6 +281,19 @@ public sealed class MuteService : IDisposable
 
     private void Publish() => Changed?.Invoke(new MuteView(_machine.Status, _machine.Want, _machine.Settings, _machine.Devices.ToList()));
 
+    /// <summary>
+    /// On quit in push-to-talk mode, unmute: that mute was Hush's, not the user's, and Windows would keep it
+    /// after Hush is gone. In toggle mode a mute the user chose is left as it is.
+    /// </summary>
+    public void ReleaseOnExit() => _audio.InvokeAsync(() =>
+    {
+        if (_machine.Settings.Mode == MuteMode.PushToTalk)
+        {
+            Execute(_machine.SetMuted(false));
+            Log.Info("Push to talk: unmuted on exit");
+        }
+    }).Wait(TimeSpan.FromSeconds(2));
+
     public void Dispose()
     {
         _audio.InvokeAsync(() =>
