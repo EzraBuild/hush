@@ -41,7 +41,7 @@ public partial class App : Application
     private Updater? _updater;
     private CalendarState _calendarState = CalendarState.Disconnected;
     private Meeting? _nextMeeting;
-    private readonly HashSet<string> _reminded = new(StringComparer.Ordinal);
+    private readonly MeetingReminder _reminder = new();
     private readonly System.Windows.Threading.DispatcherTimer _meetingTick = new() { Interval = TimeSpan.FromSeconds(30) };
     private AppSettings _settings = new();
     private LiveSnapshot _live = LiveSnapshot.Empty;
@@ -363,7 +363,7 @@ public partial class App : Application
         _bar?.SetMeeting(_nextMeeting);
 
         // One reminder per online meeting, a minute before it starts.
-        if (_nextMeeting is { Join: not null } m && m.Start - now <= TimeSpan.FromSeconds(75) && now < m.Start + TimeSpan.FromMinutes(1) && _reminded.Add(m.Key))
+        if (_reminder.Due(_nextMeeting, now) is { Join: not null } m)
         {
             Log.Info($"Meeting reminder ({m.Join.Provider})");
             _tray?.Notify($"{m.Title} {NextMeeting.When(m, now)}", $"Click to join on {m.Join.Provider}.", () => Join(m));
@@ -373,8 +373,9 @@ public partial class App : Application
     /// <summary>Opens the meeting's join link (https only, found by JoinLinks). The link isn't logged.</summary>
     private void Join(Meeting meeting)
     {
-        if (meeting.Join is null)
+        if (meeting.Join is null || !JoinLinks.IsSafeToOpen(meeting.Join.Url))
         {
+            Log.Warn("Refused to open a join link that isn't an https link on a known meeting host");
             return;
         }
 

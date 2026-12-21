@@ -22,6 +22,8 @@ Updated 21 December 2026. **v1 is built** (issues #1 to #14 closed). What's left
 
 - #14 Landing page, README and launch drafts: `site/` (static, design language, real product renders, light and dark), checked headlessly at 1440, 1024 and 390 px with a clean console and no overflow; README with install, privacy and build steps; MIT LICENSE; drafts in docs/launch (GIF plan, Show HN, three subreddits, Product Hunt, X). Nothing deployed or posted.
 
+- #29 Reminder, Join and wake-from-sleep: reminder logic moved to Core and unit-tested; Join refuses anything but https links on Zoom, Meet or Teams hosts; the wake-from-sleep rebuild passes on real devices mid-call (call keeps its start time, mute stays on, a returning mic comes back muted).
+
 ## Not done
 - The live per-app test matrix in docs/TESTING.md: one real call each in Zoom, Teams, Meet, Discord, Slack and WhatsApp, with a second device as the other person.
 
@@ -31,7 +33,7 @@ Updated 21 December 2026. **v1 is built** (issues #1 to #14 closed). What's left
 - Detection in real Zoom, Teams, Discord, Slack and WhatsApp calls is not yet tested live (the method doesn't depend on the app; covered in the test matrix).
 - A real Bluetooth profile switch and a real voice reaching each app while muted are not yet tested (simulated with a device disable and re-enable).
 - Not yet tested live: clicking the bar keeps focus on the meeting window; dragging and snapping by hand; a second monitor and DPI other than 100% (this PC has one 100% monitor); exclusive-fullscreen games; PowerPoint desktop slideshows.
-- Not verified live: the 1-minute reminder notification and clicking JOIN (the service and bar were verified without opening windows).
+- Not verified live: the 1-minute reminder notification appearing and clicking JOIN. Their logic is now unit-tested (#29), and Join only opens https links on known meeting hosts.
 - Private bytes are ~50 MB in a call (Task Manager memory ~23 MB). The budget is measured as Task Manager memory.
 
 ## What Ezra must do himself

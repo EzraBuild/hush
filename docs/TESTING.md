@@ -6,7 +6,7 @@ How each result was obtained:
 
 - **Live**: run on this PC with real devices (see the spikes and PRs for logs).
 - **CI**: run on a clean GitHub Windows runner on every PR.
-- **Unit**: covered by `tests/Hush.Tests` (181 tests).
+- **Unit**: covered by `tests/Hush.Tests` (198 tests).
 - **Not yet**: needs a real call with another person or device. See "Ezra's 10-minute check" below.
 
 ## Meeting apps
@@ -53,7 +53,7 @@ Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture
 | ICS link wrong or expired | "Your calendar link no longer works… paste the new one" | Live (local server, 404) + Unit (401/403/410) |
 | ICS link is a web page | "That link opened a web page, not a calendar" | Live + Unit |
 | Offline | Keeps the last meetings and says from when | Unit (fake server); encrypted cache Live |
-| Sleep and resume | Watchers, mute and calendar rebuild on resume | Code path only: Not yet (couldn't sleep this PC remotely) |
+| Sleep and resume | The rebuild Hush runs on wake, run mid-call on real devices: the call keeps its start time, every mic stays muted, a mic that comes back is muted too | Live (no-UI harness running the real services). A real sleep cycle: Not yet |
 | Audio service restart | Watchers rebuild on device changes and COM errors | Code path only |
 | Several monitors and DPI | Placement stored per monitor as fractions; snap math | Unit only (this PC has one 100% monitor) |
 | Fullscreen apps | Rule: Windows' busy/D3D/presentation state, or a non-maximized window covering the monitor | Unit + Live (Edge fullscreen seen; auto-hide taskbar not mistaken) |
@@ -61,6 +61,8 @@ Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture
 | Settings file corrupt | Defaults, old file kept as settings.bad.json, notification | Unit |
 | lenso not installed / not running | No requests, nothing shown | Unit + Live (this PC) |
 | lenso camera in use | Camera on, bar says LENSO, counts as a call | Live (fake receiver) + Unit |
+| Meeting reminder | Once per occurrence, online meetings only, 45 to 75 s before start (30 s tick), not once you're a minute late | Unit |
+| Join | Opens only https links on Zoom, Meet or Teams hosts (no look-alikes, no credentials in the URL) | Unit |
 | Install, update, uninstall | 0.1.0 installs, finds and downloads 0.1.1, applies it on quit, uninstall removes files and the startup entry | **CI** (every PR) |
 
 ## Performance budgets
@@ -75,7 +77,7 @@ Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture
 
 ## Unit tests
 
-181 tests (`dotnet test`). Line coverage of the logic the definition of done names:
+198 tests (`dotnet test`). Line coverage of the logic the definition of done names:
 
 | Area | Line coverage |
 | --- | --- |
