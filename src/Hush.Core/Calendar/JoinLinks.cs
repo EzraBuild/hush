@@ -40,6 +40,18 @@ public static partial class JoinLinks
         return null;
     }
 
+    private static readonly string[] Hosts = ["zoom.us", "zoomgov.us", "meet.google.com", "teams.microsoft.com", "teams.live.com"];
+
+    /// <summary>
+    /// True only for https links on a known meeting host (or its subdomains, like us02web.zoom.us). Join opens
+    /// links through the shell, so anything else is refused.
+    /// </summary>
+    public static bool IsSafeToOpen(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && string.IsNullOrEmpty(uri.UserInfo)
+        && Hosts.Any(h => uri.Host.Equals(h, StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith("." + h, StringComparison.OrdinalIgnoreCase));
+
     [GeneratedRegex(@"https://([\w-]+\.)?zoom(gov)?\.us/(j|my|w|wc/join)/[^\s""'<>]+", RegexOptions.IgnoreCase)]
     private static partial Regex ZoomRegex();
 
