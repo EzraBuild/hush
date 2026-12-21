@@ -20,10 +20,14 @@ public partial class BarView : UserControl
     {
         InitializeComponent();
         StatusButton.Click += (_, _) => StatusClicked?.Invoke();
+        JoinButton.Click += (_, _) => JoinClicked?.Invoke();
     }
 
     /// <summary>The user clicked LIVE / MUTED.</summary>
     public event Action? StatusClicked;
+
+    /// <summary>The user clicked JOIN.</summary>
+    public event Action? JoinClicked;
 
     public void Render(BarState state, string? muteKey)
     {
@@ -41,11 +45,16 @@ public partial class BarView : UserControl
         StatusButton.IsEnabled = state.Tone != BarTone.NoMic;
 
         AppsText.Text = state.Apps;
+        AppsSegment.Visibility = state.Apps.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         AppsText.SetResourceReference(TextBlock.ForegroundProperty, "Text");
         CameraSegment.Visibility = state.CameraOn ? Visibility.Visible : Visibility.Collapsed;
         CameraText.Text = state.CameraLabel;
         MeterSegment.Visibility = _live && state.InCall ? Visibility.Visible : Visibility.Collapsed;
         TimerSegment.Visibility = state.Timer.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        MeetingSegment.Visibility = state.Meeting is null ? Visibility.Collapsed : Visibility.Visible;
+        MeetingText.Text = state.Meeting ?? string.Empty;
+        JoinButton.Visibility = state.CanJoin ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(JoinButton, state.Meeting is null ? "Join" : $"Join {state.Meeting}");
         TimerText.Text = state.Timer;
 
         // Screen readers: the status button speaks the whole state, and changes are announced.

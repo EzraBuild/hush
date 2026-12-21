@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using Hush.Core.Calendar;
 using Hush.Core.Mute;
 using Hush.Core.Settings;
 
@@ -22,7 +23,9 @@ public partial class SettingsWindow : Window
         string version,
         Func<Func<AppSettings, AppSettings>, AppSettings> update,
         Func<Hotkey, (string? Problem, Hotkey? Suggestion)> tryMuteKey,
-        Action openLogs)
+        Action openLogs,
+        Func<string, Task<(bool Ok, string Message)>> connectCalendar,
+        Action removeCalendar)
     {
         InitializeComponent();
         _settings = settings;
@@ -75,6 +78,25 @@ public partial class SettingsWindow : Window
             }
         };
 
+        ConnectCalendar.Click += async (_, _) =>
+        {
+            ConnectCalendar.IsEnabled = false;
+            ConnectCalendar.Content = "Checking…";
+            CalendarStatusText.Text = "Checking the link…";
+            var (ok, message) = await connectCalendar(CalendarLink.Password);
+            ConnectCalendar.IsEnabled = true;
+            ConnectCalendar.Content = "Connect";
+            if (ok)
+            {
+                CalendarLink.Clear();
+            }
+            else
+            {
+                ShowCalendarText(message, problem: true);
+            }
+        };
+        RemoveCalendar.Click += (_, _) => removeCalendar();
+
         Load(settings);
         Loaded += (_, _) => MuteKeyBox.Focus();
     }
@@ -112,6 +134,28 @@ public partial class SettingsWindow : Window
         }
 
         _loading = false;
+    }
+
+    /// <summary>Shows the calendar's state: connected or not, and any problem in plain words.</summary>
+    internal void ShowCalendar(CalendarState state, bool hasLink)
+    {
+        var connected = hasLink && state.Status != CalendarStatus.LinkProblem;
+        CalendarConnect.Visibility = connected ? Visibility.Collapsed : Visibility.Visible;
+        RemoveCalendar.Visibility = hasLink ? Visibility.Visible : Visibility.Collapsed;
+        var problem = state.Status is CalendarStatus.LinkProblem or CalendarStatus.NotACalendar or CalendarStatus.Offline;
+        var text = state.Status switch
+        {
+            CalendarStatus.NotConnected => "Not connected. Connect a calendar to see your next meeting with a Join button.",
+            CalendarStatus.Ready => $"Connected. {state.Message}",
+            _ => state.Message,
+        };
+        ShowCalendarText(text, problem);
+    }
+
+    private void ShowCalendarText(string text, bool problem)
+    {
+        CalendarStatusText.Text = text;
+        CalendarStatusText.SetResourceReference(TextBlock.ForegroundProperty, problem ? "Accent" : "Text");
     }
 
     /// <summary>Shown when saving failed (the change still works until Hush restarts).</summary>

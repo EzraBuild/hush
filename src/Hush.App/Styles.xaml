@@ -152,4 +152,15 @@
     <Setter Property="Padding" Value="8,6" />
     <Setter Property="BorderThickness" Value="1" />
   </Style>
+  <Style TargetType="PasswordBox">
+    <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    <Setter Property="Background" Value="{DynamicResource Panel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Hair}" />
+    <Setter Property="CaretBrush" Value="{DynamicResource Text}" />
+    <Setter Property="FontFamily" Value="{StaticResource Mono}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
 </ResourceDictionary>

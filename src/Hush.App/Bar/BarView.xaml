@@ -72,7 +72,7 @@
         </StackPanel>
       </Button>
 
-      <Border Style="{StaticResource Segment}">
+      <Border x:Name="AppsSegment" Style="{StaticResource Segment}">
         <TextBlock x:Name="AppsText" FontFamily="{StaticResource Sans}" FontSize="12.5" Foreground="{DynamicResource Text}"
                    VerticalAlignment="Center" MaxWidth="220" TextTrimming="CharacterEllipsis" Text="Zoom" />
       </Border>
@@ -99,6 +99,28 @@
       <Border x:Name="TimerSegment" Style="{StaticResource Segment}">
         <TextBlock x:Name="TimerText" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{DynamicResource Dim}"
                    VerticalAlignment="Center" Text="0:00" />
+      </Border>
+
+      <!-- Next meeting, before a call: "Design sync · in 2 min" [JOIN] -->
+      <Border x:Name="MeetingSegment" Style="{StaticResource Segment}" Padding="12,0,6,0">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock x:Name="MeetingText" FontFamily="{StaticResource Sans}" FontSize="12.5" Foreground="{DynamicResource Text}"
+                     VerticalAlignment="Center" MaxWidth="240" TextTrimming="CharacterEllipsis" Text="Design sync · in 2 min" />
+          <Button x:Name="JoinButton" Margin="10,0,0,0" Focusable="False" Cursor="Hand" VerticalAlignment="Center" ToolTip="Join the meeting">
+            <Button.Template>
+              <ControlTemplate TargetType="Button">
+                <Border x:Name="Chip" Background="{DynamicResource Text}" Padding="9,4">
+                  <TextBlock FontFamily="{StaticResource Mono}" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource Bg}" Text="JOIN" />
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Chip" Property="Opacity" Value="0.85" />
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Button.Template>
+          </Button>
+        </StackPanel>
       </Border>
 
     </StackPanel>
