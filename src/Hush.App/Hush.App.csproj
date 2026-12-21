@@ -6,6 +6,8 @@
     <AssemblyName>Hush</AssemblyName>
     <RootNamespace>Hush.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>Hush.App.Program</StartupObject>
+    <ApplicationIcon>Assets\hush.ico</ApplicationIcon>
     <!-- Memory budget is 50 MB: see docs/spikes/03-bar.md -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <UseSystemResourceKeys>true</UseSystemResourceKeys>
@@ -15,10 +17,20 @@
     <ProjectReference Include="..\Hush.Core\Hush.Core.csproj" />
   </ItemGroup>
 
+  <!-- Velopack needs our own Main (Program.cs), so App.xaml is a Page, not the ApplicationDefinition. -->
+  <ItemGroup>
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Geist and Geist Mono (SIL Open Font License, see Fonts/OFL.txt) -->
     <Resource Include="Fonts\*.ttf" />
     <None Include="Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
 </Project>
