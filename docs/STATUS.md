@@ -16,9 +16,10 @@ Updated 13 December 2026.
 - #8 Feedback: quiet mute/unmute sounds made in code (no audio files), the bar pulses on every change and peeks outside calls, "Kept you muted" on the bar when something unmutes you, optional red border on every screen while the camera is on (hidden from screen shares). "Talking while muted" is out (spike 2).
 - #9 Tray, settings, start with Windows: tidy tray menu; a Settings window (numbered sections, keyboard-first, visible focus, dark and light) where every change applies and saves at once; mute key capture with clash detection and a one-click free alternative; push-to-talk tested live (Right Ctrl); start with Windows via the user's Run key (only synced for installed copies); a second launch opens Settings; Hush.exe --quit closes it cleanly; push-to-talk releases its mute on quit.
 - #10 Calendar: paste a private ICS link (Google secret address, Outlook published calendar); stored encrypted (DPAPI) with an encrypted offline copy; refreshed every 5 min, on wake and when the network returns; recurrences and time zones (IANA and Windows names) via Ical.Net; Zoom, Meet and Teams join links found in conference fields, location or description. The bar shows "Design sync · in 2 min" with JOIN from 2 min before an online meeting; a notification 1 min before (click to join); next meeting and Join in the tray. Clear states: not connected, dead link, web page instead of a calendar, offline with the last copy.
+- #11 lenso: when lenso's receiver is running (pid in %LOCALAPPDATA%\Lenso\runtime.json), Hush asks its local /api/status every 5 s; camera.in_use counts as camera on and the bar says LENSO, even though Windows' camera monitor can't see lenso's virtual camera. Reads only the port and pid, never the token. No lenso, no requests.
 
 ## Not done
-- The v1 build (#11 to #14).
+- The v1 build (#12 to #14).
 
 ## Risks
 - The first mute after the mic has been idle for a while can take ~48 ms on this laptop's Intel mic: the device waking, measured outside Hush too. In a call the mic is awake and the key takes ~3 ms.

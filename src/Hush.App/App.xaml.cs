@@ -11,6 +11,7 @@ using Hush.Core.Audio;
 using Hush.Core.Calendar;
 using Hush.Core.Detection;
 using Hush.Core.Diagnostics;
+using Hush.Core.Lenso;
 using Hush.Core.Mute;
 using Hush.Core.Presentation;
 using Hush.Core.Settings;
@@ -35,6 +36,7 @@ public partial class App : Application
     private Sounds? _sounds;
     private SettingsWindow? _settingsWindow;
     private CalendarService? _calendar;
+    private LensoWatcher? _lenso;
     private CalendarState _calendarState = CalendarState.Disconnected;
     private Meeting? _nextMeeting;
     private readonly HashSet<string> _reminded = new(StringComparer.Ordinal);
@@ -134,9 +136,18 @@ public partial class App : Application
         _meetingTick.Tick += (_, _) => OnMeetingTick();
         System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += OnNetworkChanged;
 
+        _lenso = new LensoWatcher();
+        _lenso.Changed += state =>
+        {
+            // lenso's camera lives inside the app (DirectShow), so Windows' camera monitor may not see it.
+            _detection.SetExtraCamera(state.CameraInUse ? new CameraUse("lenso", null, "lenso") : null);
+            Dispatcher.BeginInvoke(() => _bar?.SetLenso(state.CameraInUse));
+        };
+
         _detection.Start();
         _mute.Start();
         _calendar.Start();
+        _lenso.Start();
         RegisterMuteKey(fallBack: true);
         RegisterPushKey();
         _bar.Apply(_settings, _toggleKey?.ToString());
@@ -531,6 +542,7 @@ public partial class App : Application
         System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= OnNetworkChanged;
         _meetingTick.Stop();
         _calendar?.Dispose();
+        _lenso?.Dispose();
         _settingsWindow?.Close();
         _cameraBorder.Dispose();
         _sounds?.Dispose();
