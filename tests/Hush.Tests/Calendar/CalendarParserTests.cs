@@ -125,6 +125,28 @@ public class CalendarParserTests
     }
 
     [Fact]
+    public void An_event_that_cannot_be_fully_expanded_keeps_its_real_instances_and_the_rest_still_shows()
+    {
+        // Loads fine, but expanding it throws EvaluationOutOfRangeException at its second instance (year 102026).
+        // Its first instance (its DTSTART) is real, so it stays; nothing else is lost.
+        var broken = Ics.Event("x", "Broken", "DTSTART:20261221T100000Z", "DTEND:20261221T103000Z", "RRULE:FREQ=YEARLY;INTERVAL=100000");
+        var good = Ics.Event("g", "Good", "DTSTART:20261221T120000Z", "DTEND:20261221T123000Z");
+        Assert.Equal(["Broken", "Good"], Parse(broken, good).Select(m => m.Title));
+    }
+
+    [Fact]
+    public void The_fallback_still_applies_moved_and_cancelled_instances()
+    {
+        var broken = Ics.Event("x", "Broken", "DTSTART:20261221T100000Z", "DTEND:20261221T103000Z", "RRULE:FREQ=YEARLY;INTERVAL=100000");
+        var series = Ics.Event("s", "Standup", "DTSTART:20261207T150000Z", "DTEND:20261207T151500Z", "RRULE:FREQ=WEEKLY");
+        var moved = Ics.Event("s", "Standup", "DTSTART:20261221T160000Z", "DTEND:20261221T161500Z", "RECURRENCE-ID:20261221T150000Z");
+        var weekly = Ics.Event("c", "Review", "DTSTART:20261208T090000Z", "DTEND:20261208T093000Z", "RRULE:FREQ=WEEKLY");
+        var cancelled = Ics.Event("c", "Review", "DTSTART:20261222T090000Z", "DTEND:20261222T093000Z", "RECURRENCE-ID:20261222T090000Z", "STATUS:CANCELLED");
+        var meetings = Parse(broken, series, moved, weekly, cancelled);
+        Assert.Equal(["Broken 10:00", "Standup 16:00"], meetings.Select(m => $"{m.Title} {m.Start:HH:mm}"));
+    }
+
+    [Fact]
     public void A_byte_order_mark_is_fine()
     {
         var ics = "\uFEFF" + Ics.Calendar(Ics.Event("a", "BOM", "DTSTART:20261221T150000Z", "DTEND:20261221T160000Z"));
