@@ -6,7 +6,7 @@ How each result was obtained:
 
 - **Live**: run on this PC with real devices (see the spikes and PRs for logs).
 - **CI**: run on a clean GitHub Windows runner on every PR.
-- **Unit**: covered by `tests/Hush.Tests` (226 tests).
+- **Unit**: covered by `tests/Hush.Tests` (228 tests).
 - **Not yet**: needs a real call with another person or device. See "Ezra's 10-minute check" below.
 
 ## Meeting apps
@@ -85,7 +85,7 @@ Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture
 
 ## Unit tests
 
-226 tests (`dotnet test`). Line coverage of the logic the definition of done names:
+228 tests (`dotnet test`). Line coverage of the logic the definition of done names:
 
 | Area | Line coverage |
 | --- | --- |

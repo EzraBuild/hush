@@ -40,6 +40,25 @@ public class AppNamerTests
     }
 
     [Fact]
+    public void A_protected_process_counts_as_running()
+    {
+        // #37: HasExited throws "access denied" for protected processes; that was read as "exited".
+        var csrss = System.Diagnostics.Process.GetProcessesByName("csrss")[0];
+        Assert.True(AppNamer.IsRunning((uint)csrss.Id));
+        Assert.True(AppNamer.IsRunning((uint)Environment.ProcessId));
+    }
+
+    [Fact]
+    public void An_exited_process_counts_as_gone()
+    {
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c exit") { CreateNoWindow = true, UseShellExecute = false })!;
+        process.WaitForExit();
+        var id = (uint)process.Id;
+        process.Dispose();
+        Assert.False(AppNamer.IsRunning(id));
+    }
+
+    [Fact]
     public void A_reused_process_id_is_looked_up_again()
     {
         // Review finding: Discord inherited Zoom's cached name after Windows reused the PID.
