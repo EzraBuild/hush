@@ -69,16 +69,29 @@ public sealed class AppNamer
         return identity;
     }
 
-    private static bool IsRunning(uint processId)
+    /// <summary>Whether a process with this id still exists. "Access denied" (any protected process) counts as running.</summary>
+    internal static bool IsRunning(uint processId)
     {
+        Process process;
         try
         {
-            using var process = Process.GetProcessById((int)processId);
-            return !process.HasExited;
+            process = Process.GetProcessById((int)processId);
         }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            return false;
+            return false; // not in the process list
+        }
+
+        using (process)
+        {
+            try
+            {
+                return !process.HasExited;
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+            {
+                return true; // listed, but we may not open it
+            }
         }
     }
 
