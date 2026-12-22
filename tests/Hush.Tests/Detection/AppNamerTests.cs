@@ -20,11 +20,23 @@ public class AppNamerTests
         // Second review: once a process has exited its start time can't be read, which missed the cache.
         long? started = 100;
         var lookups = 0;
-        var namer = new AppNamer(_ => started, _ => { lookups++; return new AppIdentity(lookups == 1 ? "Zoom" : "?", null, false); });
+        var namer = new AppNamer(_ => started, _ => { lookups++; return new AppIdentity(lookups == 1 ? "Zoom" : "?", null, false); }, _ => false);
         Assert.Equal("Zoom", namer.Identify(4120).Name);
         started = null; // Zoom exited
         Assert.Equal("Zoom", namer.Identify(4120).Name);
         Assert.Equal(1, lookups);
+    }
+
+    [Fact]
+    public void A_live_process_whose_start_time_cannot_be_read_is_looked_up_again()
+    {
+        // Final review: a protected process on a reused PID must not inherit the old name.
+        long? started = 100;
+        var names = new Queue<string>(["Zoom", "Protected app"]);
+        var namer = new AppNamer(_ => started, _ => new AppIdentity(names.Dequeue(), null, false), _ => true);
+        Assert.Equal("Zoom", namer.Identify(4120).Name);
+        started = null; // can't read it, but something is running on 4120
+        Assert.Equal("Protected app", namer.Identify(4120).Name);
     }
 
     [Fact]

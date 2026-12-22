@@ -6,7 +6,7 @@ How each result was obtained:
 
 - **Live**: run on this PC with real devices (see the spikes and PRs for logs).
 - **CI**: run on a clean GitHub Windows runner on every PR.
-- **Unit**: covered by `tests/Hush.Tests` (223 tests).
+- **Unit**: covered by `tests/Hush.Tests` (226 tests).
 - **Not yet**: needs a real call with another person or device. See "Ezra's 10-minute check" below.
 
 ## Meeting apps
@@ -55,6 +55,7 @@ Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture
 | ICS link wrong or expired | "Your calendar link no longer works… paste the new one" | Live (local server, 404) + Unit (401/403/410) |
 | A moved instance of a repeating meeting | Replaces the original (no double listing) | Unit |
 | A cancelled instance of a repeating meeting | Not listed, not reminded | Unit |
+| A repeating event that can't be fully expanded (rule running past year 9999) | Its real instances and every other meeting still show; overrides still applied | Unit |
 | ICS link over plain http | Refused (the private link would travel unencrypted) | Unit |
 | ICS file can't be parsed | Not saved; says it couldn't be read | Unit |
 | Calendar removed during a download | Stays removed; no cache written back | Unit |
@@ -84,7 +85,7 @@ Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture
 
 ## Unit tests
 
-223 tests (`dotnet test`). Line coverage of the logic the definition of done names:
+226 tests (`dotnet test`). Line coverage of the logic the definition of done names:
 
 | Area | Line coverage |
 | --- | --- |

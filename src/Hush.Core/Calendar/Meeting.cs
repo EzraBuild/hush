@@ -39,18 +39,7 @@ public static class CalendarParser
 
         var start = new CalDateTime(from.UtcDateTime.AddDays(-1), CalDateTime.UtcTzId, true);
         var end = new CalDateTime(to.UtcDateTime, CalDateTime.UtcTzId, true);
-        // Expand the whole calendar at once: only the calendar-level expansion applies RECURRENCE-ID overrides
-        // (a moved or cancelled instance replaces its series instance instead of appearing next to it).
-        List<Ical.Net.DataTypes.Occurrence> occurrences;
-        try
-        {
-            occurrences = Ical.Net.CollectionExtensions.TakeWhileBefore(calendar.GetOccurrences(start), end).ToList();
-        }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FormatException or OverflowException)
-        {
-            throw new NotACalendarException($"The calendar's repeating events couldn't be read ({ex.GetType().Name}).");
-        }
-
+        var occurrences = Expand(calendar, start, end);
         var meetings = new List<Meeting>();
         foreach (var occurrence in occurrences)
         {
@@ -76,6 +65,55 @@ public static class CalendarParser
         }
 
         return meetings.OrderBy(m => m.Start).ThenBy(m => m.Title, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// Expands the whole calendar at once, which applies RECURRENCE-ID overrides (a moved or cancelled instance
+    /// replaces its series instance). If one event can't be expanded (e.g. a rule that runs past year 9999), falls
+    /// back to expanding event by event, applying overrides by hand. A broken event keeps the instances computed
+    /// before it failed (they're real); nothing else is lost.
+    /// </summary>
+    private static List<Ical.Net.DataTypes.Occurrence> Expand(Ical.Net.Calendar calendar, CalDateTime start, CalDateTime end)
+    {
+        try
+        {
+            return Ical.Net.CollectionExtensions.TakeWhileBefore(calendar.GetOccurrences(start), end).ToList();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Diagnostics.Log.Warn($"Calendar expansion failed ({ex.GetType().Name}); expanding events one by one");
+        }
+
+        // Instances replaced by an override: same UID, and the override's RECURRENCE-ID is the original start.
+        var replaced = calendar.Events
+            .Where(e => e.RecurrenceIdentifier is not null)
+            .Select(e => (e.Uid, e.RecurrenceIdentifier!.StartTime.AsUtc))
+            .ToHashSet();
+
+        var occurrences = new List<Ical.Net.DataTypes.Occurrence>();
+        var skipped = 0;
+        foreach (var e in calendar.Events)
+        {
+            try
+            {
+                foreach (var occurrence in Ical.Net.CollectionExtensions.TakeWhileBefore(e.GetOccurrences(start), end))
+                {
+                    if (e.RecurrenceIdentifier is null && replaced.Contains((e.Uid, occurrence.Period.StartTime.AsUtc)))
+                    {
+                        continue; // the override stands in for this instance
+                    }
+
+                    occurrences.Add(occurrence);
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                skipped++; // instances already added are real and stay
+            }
+        }
+
+        Diagnostics.Log.Warn($"{skipped} calendar event(s) couldn't be fully expanded; showing what could be");
+        return occurrences;
     }
 }
 

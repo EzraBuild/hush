@@ -16,16 +16,18 @@ public sealed class AppNamer
     private readonly object _gate = new();
     private readonly Func<uint, long?> _startTime;
     private readonly Func<uint, AppIdentity> _lookup;
+    private readonly Func<uint, bool> _isRunning;
 
     public AppNamer()
-        : this(Win32Process.StartTime, Lookup)
+        : this(Win32Process.StartTime, Lookup, IsRunning)
     {
     }
 
-    internal AppNamer(Func<uint, long?> startTime, Func<uint, AppIdentity> lookup)
+    internal AppNamer(Func<uint, long?> startTime, Func<uint, AppIdentity> lookup, Func<uint, bool>? isRunning = null)
     {
         _startTime = startTime;
         _lookup = lookup;
+        _isRunning = isRunning ?? (_ => false);
     }
 
     public AppIdentity Identify(uint processId)
@@ -33,10 +35,23 @@ public sealed class AppNamer
         var started = _startTime(processId);
         lock (_gate)
         {
-            // Same process (same start time), or one that has just exited (start time unreadable): use the name we have.
-            if (_cache.TryGetValue(processId, out var cached) && (started is null || cached.Started == started))
+            // Same process (same start time): use the name we have.
+            if (_cache.TryGetValue(processId, out var cached) && started is not null && cached.Started == started)
             {
                 return cached.Identity;
+            }
+        }
+
+        // Start time unreadable: if the process has exited, the cached name is the best we'll get. A live process we
+        // can't read (protected) may be a new one on a reused PID, so it's looked up again.
+        if (started is null && !_isRunning(processId))
+        {
+            lock (_gate)
+            {
+                if (_cache.TryGetValue(processId, out var gone))
+                {
+                    return gone.Identity;
+                }
             }
         }
 
@@ -52,6 +67,19 @@ public sealed class AppNamer
         }
 
         return identity;
+    }
+
+    private static bool IsRunning(uint processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById((int)processId);
+            return !process.HasExited;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
     }
 
     private static AppIdentity Lookup(uint processId)

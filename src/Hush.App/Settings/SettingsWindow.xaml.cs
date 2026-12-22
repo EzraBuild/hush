@@ -132,6 +132,10 @@ public partial class SettingsWindow : Window
                 ? $"{chosen} is used by another app, so no mute key is working. Pick another key."
                 : $"{chosen} was used by another app when Hush started, so it's using {active} for now. Hush tries {chosen} again next time.");
         }
+        else if (KeyProblem.Visibility == Visibility.Visible && UseSuggestion.Visibility != Visibility.Visible)
+        {
+            KeyProblem.Visibility = Visibility.Collapsed; // the warning above no longer applies
+        }
         PushKeyBox.Value = Hotkey.Parse(settings.PushKey);
         ModeToggle.IsChecked = settings.Mode == MuteMode.Toggle;
         ModePushToTalk.IsChecked = settings.Mode == MuteMode.PushToTalk;
