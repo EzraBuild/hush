@@ -24,6 +24,7 @@ Updated 21 December 2026. **v1 is built** (issues #1 to #14 closed). What's left
 
 - #29 Reminder, Join and wake-from-sleep: reminder logic moved to Core and unit-tested; Join refuses anything but https links on Zoom, Meet or Teams hosts; the wake-from-sleep rebuild passes on real devices mid-call (call keeps its start time, mute stays on, a returning mic comes back muted).
 - #31 Code review fixes: 13 findings from a review of src/ fixed, each with a test or a live check (details in the PR). 215 unit tests.
+- #33 Second review: six problems in the first review's fixes fixed (moved/cancelled meeting instances, names of just-exited apps, never unmuting a mic you muted yourself, Remove-calendar race, stale restore state, fallback key no longer saved). Chrome detection verified live. 223 unit tests.
 
 ## Not done
 - The live per-app test matrix in docs/TESTING.md: one real call each in Zoom, Teams, Meet, Discord, Slack and WhatsApp, with a second device as the other person.

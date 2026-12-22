@@ -202,11 +202,8 @@ public partial class App : Application
         var free = fallBack ? _hotkeys.SuggestFree(wanted) : null;
         if (free is not null && _hotkeys.RegisterToggle(free, OnTogglePressed) is null)
         {
+            // For this run only: settings keep the key you chose, so it's tried again next time.
             _toggleKey = free;
-
-            // Save it, so Settings shows the key that really works (and a later change restores this one).
-            _settings = _settings with { MuteKey = free.ToString() };
-            _store.Save(_settings);
             Log.Info($"Mute key fell back to {free}");
             _tray?.Notify($"Mute key is {free}", $"{wanted} is used by another app, so Hush uses {free}. You can change it in Settings.");
             return null;
@@ -473,7 +470,7 @@ public partial class App : Application
             return;
         }
 
-        _settingsWindow = new SettingsWindow(_settings, AppInfo.Version, ApplySettings, TryMuteKey, () => OpenFolder(Log.Folder), ConnectCalendarAsync, () => _calendar?.Disconnect());
+        _settingsWindow = new SettingsWindow(_settings, AppInfo.Version, ApplySettings, TryMuteKey, () => _toggleKey, () => OpenFolder(Log.Folder), ConnectCalendarAsync, () => _calendar?.Disconnect());
         _settingsWindow.ShowCalendar(_calendarState, _calendar?.HasLink == true);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();

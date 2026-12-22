@@ -209,6 +209,13 @@ public sealed class MuteStateMachine
     {
         _devices.Clear();
         _devices.AddRange(devices);
+
+        // A mic that went away has no "before" any more; if it comes back, its state then is its own.
+        foreach (var gone in _before.Keys.Where(id => _devices.All(d => d.Id != id)).ToList())
+        {
+            _before.Remove(gone);
+        }
+
         return Apply();
     }
 
@@ -238,13 +245,21 @@ public sealed class MuteStateMachine
             return ([], MuteNotice.None);
         }
 
+        if (!muted && Want == true && Settings.KeepMuted)
+        {
+            return (Record([new SetMute(deviceId, true)]), MuteNotice.ReMuted);
+        }
+
+        // Any other outside change is the user's (or an app's) choice for this mic: it's its own state now.
+        _before[deviceId] = muted;
+        if (!IsTarget(device))
+        {
+            // A mic Hush only watches because an app uses it: record the change, don't spread it.
+            return ([], MuteNotice.None);
+        }
+
         if (!muted && Want == true)
         {
-            if (Settings.KeepMuted)
-            {
-                return (Record([new SetMute(deviceId, true)]), MuteNotice.ReMuted);
-            }
-
             Want = false;
             return (Apply(), MuteNotice.UnmutedElsewhere);
         }
@@ -271,7 +286,21 @@ public sealed class MuteStateMachine
             return [];
         }
 
-        return Record(_devices.Where(d => IsControlled(d) && d.Muted != want).Select(d => new SetMute(d.Id, want)).ToList());
+        var commands = new List<SetMute>();
+        foreach (var d in _devices.Where(d => d.Muted != want))
+        {
+            if (IsTarget(d))
+            {
+                commands.Add(new SetMute(d.Id, want));
+            }
+            else if (_inUse.Contains(d.Id) && (want || (_before.TryGetValue(d.Id, out var before) && !before)))
+            {
+                // A mic outside the target that an app records from: muted for you, but only unmuted if Hush muted it.
+                commands.Add(new SetMute(d.Id, want));
+            }
+        }
+
+        return Record(commands);
     }
 
     /// <summary>

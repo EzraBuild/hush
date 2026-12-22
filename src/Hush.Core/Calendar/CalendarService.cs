@@ -48,7 +48,9 @@ public sealed class CalendarService : IDisposable
     private Task? _refreshing;
 
     // Bumped by Disconnect, so a download that finishes afterwards is thrown away instead of bringing the calendar back.
+    // Checking it and writing a file happen under _files, as does Disconnect, so the two can't interleave.
     private int _generation;
+    private readonly object _files = new();
     private Timer? _timer;
     private string? _ics;
     private CalendarState _state = CalendarState.Disconnected;
@@ -108,15 +110,18 @@ public sealed class CalendarService : IDisposable
             return (false, "That link returned a calendar Hush couldn't read. Check it's the private iCal link.");
         }
 
-        if (generation != _generation)
-        {
-            return (false, "The calendar was removed while it was being checked.");
-        }
-
         try
         {
-            Directory.CreateDirectory(_folder);
-            await File.WriteAllBytesAsync(LinkPath, Secrets.Protect(url.ToString())).ConfigureAwait(false);
+            lock (_files)
+            {
+                if (generation != _generation)
+                {
+                    return (false, "The calendar was removed while it was being checked.");
+                }
+
+                Directory.CreateDirectory(_folder);
+                File.WriteAllBytes(LinkPath, Secrets.Protect(url.ToString()));
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -133,14 +138,17 @@ public sealed class CalendarService : IDisposable
     /// <summary>Forgets the link and the cached calendar.</summary>
     public void Disconnect()
     {
-        Interlocked.Increment(ref _generation);
-        _timer?.Dispose();
-        _timer = null;
-        TryDelete(LinkPath);
-        TryDelete(CachePath);
-        _ics = null;
-        Log.Info("Calendar disconnected");
-        Publish(CalendarState.Disconnected);
+        lock (_files)
+        {
+            _generation++;
+            _timer?.Dispose();
+            _timer = null;
+            TryDelete(LinkPath);
+            TryDelete(CachePath);
+            _ics = null;
+            Log.Info("Calendar disconnected");
+            Publish(CalendarState.Disconnected);
+        }
     }
 
     /// <summary>Downloads the calendar now. If a refresh is already running, waits for that one instead.</summary>
@@ -269,23 +277,26 @@ public sealed class CalendarService : IDisposable
 
     private void Accept(string ics, int generation)
     {
-        if (generation != _generation)
-        {
-            return;
-        }
-
         var meetings = ParseSafely(ics);
-        if (meetings is null)
-        {
-            Publish(new CalendarState(CalendarStatus.NotACalendar, "The calendar file couldn't be read.", _state.Meetings, _state.FetchedAt));
-            return;
-        }
-
-        _ics = ics;
         var now = _clock();
-        SaveCache(ics, now);
-        Log.Info($"Calendar refreshed: {meetings.Count} timed event(s) in the next 2 days");
-        Publish(new CalendarState(CalendarStatus.Ready, $"Up to date ({now.ToLocalTime():HH:mm}).", meetings, now));
+        lock (_files)
+        {
+            if (generation != _generation)
+            {
+                return; // removed meanwhile: write nothing, publish nothing
+            }
+
+            if (meetings is null)
+            {
+                Publish(new CalendarState(CalendarStatus.NotACalendar, "The calendar file couldn't be read.", _state.Meetings, _state.FetchedAt));
+                return;
+            }
+
+            _ics = ics;
+            SaveCache(ics, now);
+            Log.Info($"Calendar refreshed: {meetings.Count} timed event(s) in the next 2 days");
+            Publish(new CalendarState(CalendarStatus.Ready, $"Up to date ({now.ToLocalTime():HH:mm}).", meetings, now));
+        }
     }
 
     private IReadOnlyList<Meeting>? ParseSafely(string ics)

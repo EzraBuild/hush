@@ -14,6 +14,7 @@ public partial class SettingsWindow : Window
 {
     private readonly Func<Func<AppSettings, AppSettings>, AppSettings> _update;
     private readonly Func<Hotkey, (string? Problem, Hotkey? Suggestion)> _tryMuteKey;
+    private readonly Func<Hotkey?> _activeMuteKey;
     private AppSettings _settings;
     private Hotkey? _suggestion;
     private bool _loading;
@@ -23,6 +24,7 @@ public partial class SettingsWindow : Window
         string version,
         Func<Func<AppSettings, AppSettings>, AppSettings> update,
         Func<Hotkey, (string? Problem, Hotkey? Suggestion)> tryMuteKey,
+        Func<Hotkey?> activeMuteKey,
         Action openLogs,
         Func<string, Task<(bool Ok, string Message)>> connectCalendar,
         Action removeCalendar)
@@ -31,6 +33,7 @@ public partial class SettingsWindow : Window
         _settings = settings;
         _update = update;
         _tryMuteKey = tryMuteKey;
+        _activeMuteKey = activeMuteKey;
         VersionText.Text = $"v{version}";
 
         MuteKeyBox.Picked += OnMuteKeyPicked;
@@ -118,7 +121,17 @@ public partial class SettingsWindow : Window
     {
         _loading = true;
         _settings = settings;
-        MuteKeyBox.Value = Hotkey.Parse(settings.MuteKey);
+        // Show the key that really works; if it isn't the one you chose (taken at startup), say why.
+        var chosen = Hotkey.Parse(settings.MuteKey);
+        var active = _activeMuteKey();
+        MuteKeyBox.Value = active ?? chosen;
+        if (chosen is not null && active != chosen)
+        {
+            _suggestion = null;
+            ShowKeyProblem(active is null
+                ? $"{chosen} is used by another app, so no mute key is working. Pick another key."
+                : $"{chosen} was used by another app when Hush started, so it's using {active} for now. Hush tries {chosen} again next time.");
+        }
         PushKeyBox.Value = Hotkey.Parse(settings.PushKey);
         ModeToggle.IsChecked = settings.Mode == MuteMode.Toggle;
         ModePushToTalk.IsChecked = settings.Mode == MuteMode.PushToTalk;

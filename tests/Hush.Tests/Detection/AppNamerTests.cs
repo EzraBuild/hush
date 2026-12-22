@@ -15,10 +15,23 @@ public class AppNamerTests
     }
 
     [Fact]
+    public void An_app_that_just_exited_keeps_its_name()
+    {
+        // Second review: once a process has exited its start time can't be read, which missed the cache.
+        long? started = 100;
+        var lookups = 0;
+        var namer = new AppNamer(_ => started, _ => { lookups++; return new AppIdentity(lookups == 1 ? "Zoom" : "?", null, false); });
+        Assert.Equal("Zoom", namer.Identify(4120).Name);
+        started = null; // Zoom exited
+        Assert.Equal("Zoom", namer.Identify(4120).Name);
+        Assert.Equal(1, lookups);
+    }
+
+    [Fact]
     public void A_reused_process_id_is_looked_up_again()
     {
         // Review finding: Discord inherited Zoom's cached name after Windows reused the PID.
-        long started = 100;
+        long? started = 100;
         var names = new Queue<string>(["Zoom", "Discord"]);
         var namer = new AppNamer(_ => started, _ => new AppIdentity(names.Dequeue(), null, false));
         Assert.Equal("Zoom", namer.Identify(4120).Name);

@@ -279,6 +279,57 @@ public class MuteStateMachineTests
     }
 
     [Fact]
+    public void A_mic_you_muted_yourself_is_not_unmuted_when_an_app_picks_it_up()
+    {
+        // Second review: SetInUse pushed in-use mics to "live" when you were live.
+        var m = Machine(new MuteSettings(Target: MuteTarget.DefaultMic), Mic("a", isDefault: true), Mic("webcam", muted: true));
+        Obey(m, m.SetMuted(false)); // you're live on the default mic
+        Assert.Empty(m.SetInUse(new HashSet<string> { "webcam" }));
+    }
+
+    [Fact]
+    public void An_in_use_mic_hush_muted_is_unmuted_again_with_you()
+    {
+        var m = Machine(new MuteSettings(Target: MuteTarget.DefaultMic), Mic("a", isDefault: true), Mic("usb"));
+        Obey(m, m.SetInUse(new HashSet<string> { "usb" }));
+        Obey(m, m.Toggle()); // mutes a and usb
+        Assert.Equal([new SetMute("a", false), new SetMute("usb", false)], m.Toggle());
+    }
+
+    [Fact]
+    public void Muting_a_side_mic_yourself_does_not_mute_everything()
+    {
+        var m = Machine(new MuteSettings(Target: MuteTarget.DefaultMic), Mic("a", isDefault: true), Mic("webcam"));
+        Obey(m, m.SetInUse(new HashSet<string> { "webcam" }));
+        Obey(m, m.SetMuted(false));
+        var (commands, notice) = m.Observed("webcam", muted: true, byHush: false);
+        Assert.Empty(commands);
+        Assert.Equal(MuteNotice.None, notice);
+        Assert.False(m.Want);
+    }
+
+    [Fact]
+    public void Release_respects_a_change_you_made_yourself_later()
+    {
+        // Second review: _before went stale after the user changed the mic outside Hush.
+        var m = Machine(null, Mic("a"), Mic("b"));
+        Obey(m, m.Toggle());            // Hush mutes a and b (before: live)
+        Obey(m, m.Toggle());            // Hush unmutes both
+        m.Observed("b", muted: true, byHush: false); // you mute b in Windows: adopted everywhere
+        Assert.DoesNotContain(m.Release(), c => c.DeviceId == "b" && !c.Muted); // b stays muted on quit
+    }
+
+    [Fact]
+    public void Release_forgets_mics_that_went_away()
+    {
+        var m = new MuteStateMachine(new MuteSettings(Mode: MuteMode.PushToTalk));
+        Obey(m, m.SetDevices([Mic("a"), Mic("bt")]));
+        Obey(m, m.SetDevices([Mic("a", muted: true)])); // headset disconnected
+        Obey(m, m.SetDevices([Mic("a", muted: true), Mic("bt")])); // back, live: no record of "before" any more
+        Assert.Equal([new SetMute("a", false)], m.Release().Where(c => c.DeviceId == "a").ToList());
+    }
+
+    [Fact]
     public void Push_keys_do_nothing_in_toggle_mode()
     {
         var m = Machine(null, Mic("a"));

@@ -53,7 +53,7 @@ internal static class BarRenderer
         foreach (var light in new[] { false, true })
         {
             Hush.App.Theme.Apply(appResources, light);
-            var window = new Hush.App.Settings.SettingsWindow(new AppSettings(), Hush.Core.AppInfo.Version, change => change(new AppSettings()), _ => (null, null), () => { }, _ => Task.FromResult((false, string.Empty)), () => { });
+            var window = new Hush.App.Settings.SettingsWindow(new AppSettings(), Hush.Core.AppInfo.Version, change => change(new AppSettings()), _ => (null, null), () => Hush.Core.Mute.Hotkey.DefaultToggle, () => { }, _ => Task.FromResult((false, string.Empty)), () => { });
             window.ShowCalendar(Hush.Core.Calendar.CalendarState.Disconnected, hasLink: false);
             var content = (FrameworkElement)window.Content;
             window.Content = null;

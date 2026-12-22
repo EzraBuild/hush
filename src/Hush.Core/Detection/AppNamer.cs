@@ -12,7 +12,7 @@ public sealed record AppIdentity(string Name, string? ExeName, bool IsBrowser);
 /// </summary>
 public sealed class AppNamer
 {
-    private readonly Dictionary<(uint Pid, long? Started), AppIdentity> _cache = new();
+    private readonly Dictionary<uint, (long? Started, AppIdentity Identity)> _cache = new();
     private readonly object _gate = new();
     private readonly Func<uint, long?> _startTime;
     private readonly Func<uint, AppIdentity> _lookup;
@@ -30,12 +30,13 @@ public sealed class AppNamer
 
     public AppIdentity Identify(uint processId)
     {
-        var key = (processId, _startTime(processId));
+        var started = _startTime(processId);
         lock (_gate)
         {
-            if (_cache.TryGetValue(key, out var cached))
+            // Same process (same start time), or one that has just exited (start time unreadable): use the name we have.
+            if (_cache.TryGetValue(processId, out var cached) && (started is null || cached.Started == started))
             {
-                return cached;
+                return cached.Identity;
             }
         }
 
@@ -47,7 +48,7 @@ public sealed class AppNamer
                 _cache.Clear();
             }
 
-            _cache[key] = identity;
+            _cache[processId] = (started, identity);
         }
 
         return identity;
