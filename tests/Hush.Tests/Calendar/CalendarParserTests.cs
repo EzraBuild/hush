@@ -42,6 +42,24 @@ public class CalendarParserTests
     }
 
     [Fact]
+    public void A_moved_instance_of_a_series_replaces_the_original()
+    {
+        // Review finding: expanding events one by one listed both the 15:00 original and the 16:00 move.
+        var series = Ics.Event("s", "Standup", "DTSTART:20261207T150000Z", "DTEND:20261207T151500Z", "RRULE:FREQ=WEEKLY");
+        var moved = Ics.Event("s", "Standup", "DTSTART:20261221T160000Z", "DTEND:20261221T161500Z", "RECURRENCE-ID:20261221T150000Z");
+        var meetings = Parse(series, moved);
+        Assert.Equal([new DateTimeOffset(2026, 12, 21, 16, 0, 0, TimeSpan.Zero)], meetings.Select(m => m.Start));
+    }
+
+    [Fact]
+    public void A_cancelled_instance_of_a_series_is_not_listed()
+    {
+        var series = Ics.Event("c", "Standup", "DTSTART:20261207T150000Z", "DTEND:20261207T151500Z", "RRULE:FREQ=WEEKLY");
+        var cancelled = Ics.Event("c", "Standup", "DTSTART:20261221T150000Z", "DTEND:20261221T151500Z", "RECURRENCE-ID:20261221T150000Z", "STATUS:CANCELLED");
+        Assert.Empty(Parse(series, cancelled));
+    }
+
+    [Fact]
     public void Skips_all_day_and_cancelled_events()
     {
         var meetings = Parse(

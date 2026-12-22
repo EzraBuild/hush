@@ -6,7 +6,7 @@ How each result was obtained:
 
 - **Live**: run on this PC with real devices (see the spikes and PRs for logs).
 - **CI**: run on a clean GitHub Windows runner on every PR.
-- **Unit**: covered by `tests/Hush.Tests` (215 tests).
+- **Unit**: covered by `tests/Hush.Tests` (223 tests).
 - **Not yet**: needs a real call with another person or device. See "Ezra's 10-minute check" below.
 
 ## Meeting apps
@@ -17,7 +17,7 @@ Hush doesn't talk to any meeting app. It reads Windows' own audio sessions (mic)
 | --- | --- | --- | --- | --- | --- | --- |
 | Zoom | Unit (named by `Zoom.exe`) · Not yet in a call | Not yet | Not yet | Not yet | Not yet | Not yet (Alt+A) |
 | New Teams | Live: every Teams process, incl. WebView2 helpers, carries package `MSTeams_8wekyb3d8bbwe` → "Teams" · Not yet in a call | Not yet | Not yet | Not yet | Not yet | Not yet (Ctrl+Shift+M) |
-| Meet in Chrome | Unit ("Meet in Chrome" from the tab title) · Not yet in a call | Not yet | Not yet | Not yet | Not yet | Not yet (Ctrl+D) |
+| Meet in Chrome | **Live** (headless Chrome using the real mic and camera → "Chrome", cleared 0.2 s after it closed); "Meet in Chrome" from the tab title is Unit | **Live** | Not yet | Not yet | Not yet | Not yet (Ctrl+D) |
 | Meet in Edge | **Live** (Edge using the real mic and camera → "Edge"); "Meet in Edge" from the title is Unit | **Live** | Not yet | Not yet | Not yet | Not yet (Ctrl+D) |
 | Discord | Unit (named by `Discord.exe`, any version folder) · Not yet in a call | Not yet | Not yet | Not yet | Not yet | n/a (no documented key) |
 | Slack huddles | Live: package `com.tinyspeck.slackdesktop` → "Slack" · Not yet in a huddle | Not yet | Not yet | Not yet | Not yet | Not yet (Ctrl+Shift+Space) |
@@ -53,6 +53,8 @@ Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture
 | A mic used by two apps | Both listed, one timer | Unit |
 | Hotkey already taken | Falls back to a free key and says so; Settings shows why and offers a free key | Live (Win+Shift+A was taken on this PC) |
 | ICS link wrong or expired | "Your calendar link no longer works… paste the new one" | Live (local server, 404) + Unit (401/403/410) |
+| A moved instance of a repeating meeting | Replaces the original (no double listing) | Unit |
+| A cancelled instance of a repeating meeting | Not listed, not reminded | Unit |
 | ICS link over plain http | Refused (the private link would travel unencrypted) | Unit |
 | ICS file can't be parsed | Not saved; says it couldn't be read | Unit |
 | Calendar removed during a download | Stays removed; no cache written back | Unit |
@@ -82,7 +84,7 @@ Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture
 
 ## Unit tests
 
-215 tests (`dotnet test`). Line coverage of the logic the definition of done names:
+223 tests (`dotnet test`). Line coverage of the logic the definition of done names:
 
 | Area | Line coverage |
 | --- | --- |

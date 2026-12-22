@@ -39,42 +39,40 @@ public static class CalendarParser
 
         var start = new CalDateTime(from.UtcDateTime.AddDays(-1), CalDateTime.UtcTzId, true);
         var end = new CalDateTime(to.UtcDateTime, CalDateTime.UtcTzId, true);
-        var meetings = new List<Meeting>();
-        foreach (var e in calendar.Events)
+        // Expand the whole calendar at once: only the calendar-level expansion applies RECURRENCE-ID overrides
+        // (a moved or cancelled instance replaces its series instance instead of appearing next to it).
+        List<Ical.Net.DataTypes.Occurrence> occurrences;
+        try
         {
-            // Expand each event on its own, so one broken recurrence can't hide the rest of the calendar.
-            List<Ical.Net.DataTypes.Occurrence> occurrences;
-            try
+            occurrences = Ical.Net.CollectionExtensions.TakeWhileBefore(calendar.GetOccurrences(start), end).ToList();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FormatException or OverflowException)
+        {
+            throw new NotACalendarException($"The calendar's repeating events couldn't be read ({ex.GetType().Name}).");
+        }
+
+        var meetings = new List<Meeting>();
+        foreach (var occurrence in occurrences)
+        {
+            if (occurrence.Source is not CalendarEvent e || e.IsAllDay || !occurrence.Period.StartTime.HasTime
+                || string.Equals(e.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase))
             {
-                occurrences = Ical.Net.CollectionExtensions.TakeWhileBefore(e.GetOccurrences(start), end).ToList();
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FormatException or OverflowException)
-            {
-                Diagnostics.Log.Warn($"Skipped a calendar event that couldn't be expanded ({ex.GetType().Name})");
                 continue;
             }
 
-            foreach (var occurrence in occurrences)
+            var s = new DateTimeOffset(DateTime.SpecifyKind(occurrence.Period.StartTime.AsUtc, DateTimeKind.Utc));
+            var f = occurrence.Period.EffectiveEndTime is { } endTime
+                ? new DateTimeOffset(DateTime.SpecifyKind(endTime.AsUtc, DateTimeKind.Utc))
+                : s.AddMinutes(30);
+            if (f <= from || s >= to)
             {
-                if (e.IsAllDay || !occurrence.Period.StartTime.HasTime || string.Equals(e.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                var s = new DateTimeOffset(DateTime.SpecifyKind(occurrence.Period.StartTime.AsUtc, DateTimeKind.Utc));
-                var f = occurrence.Period.EffectiveEndTime is { } endTime
-                    ? new DateTimeOffset(DateTime.SpecifyKind(endTime.AsUtc, DateTimeKind.Utc))
-                    : s.AddMinutes(30);
-                if (f <= from || s >= to)
-                {
-                    continue;
-                }
-
-                var conference = ConferenceProperties
-                    .Select(name => e.Properties.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))?.Value?.ToString());
-                var join = JoinLinks.Find([.. conference, e.Url?.ToString(), e.Location, e.Description]);
-                meetings.Add(new Meeting(string.IsNullOrWhiteSpace(e.Summary) ? "Meeting" : e.Summary.Trim(), s, f, join));
+                continue;
             }
+
+            var conference = ConferenceProperties
+                .Select(name => e.Properties.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))?.Value?.ToString());
+            var join = JoinLinks.Find([.. conference, e.Url?.ToString(), e.Location, e.Description]);
+            meetings.Add(new Meeting(string.IsNullOrWhiteSpace(e.Summary) ? "Meeting" : e.Summary.Trim(), s, f, join));
         }
 
         return meetings.OrderBy(m => m.Start).ThenBy(m => m.Title, StringComparer.Ordinal).ToList();
