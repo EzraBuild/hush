@@ -11,11 +11,11 @@ A small floating bar for Windows: always see whether you're live, and one key mu
 - **Next meeting.** Paste your calendar's private iCal link; two minutes before an online meeting the bar shows it with a Join button.
 - **Out of your way.** Hidden from screen shares, hidden in fullscreen apps and slideshows, never takes focus. About 17 MB of memory and no CPU when you're not in a call.
 
-Windows 10 and 11. Free and open source (MIT).
+Windows 11 (tested on 25H2); Windows 10 version 2004 or later should work but isn't tested yet. Free and open source (MIT). Website: https://ezrabuild.github.io/hush/
 
 ## Install
 
-Download `Hush-win-Setup.exe` from [Releases](https://github.com/EzraBuild/hush/releases/latest) and run it. It installs for your user only (no admin), adds a Start menu shortcut, and installs the .NET 8 Desktop Runtime if your PC doesn't have it. Hush lives in the notification area; it updates itself.
+Download [`Hush-win-Setup.exe`](https://github.com/EzraBuild/hush/releases/latest/download/Hush-win-Setup.exe) (from [Releases](https://github.com/EzraBuild/hush/releases/latest)) and run it. The installer isn't code-signed yet: if SmartScreen says "Windows protected your PC", click More info, then Run anyway. It installs for your user only (no admin), adds a Start menu shortcut, and installs the .NET 8 Desktop Runtime if your PC doesn't have it. Hush lives in the notification area; it updates itself.
 
 To uninstall: Settings > Apps > Installed apps > Hush > Uninstall.
 
