@@ -4,7 +4,7 @@ Updated 21 December 2026. **v1 is built** (issues #1 to #14 closed). What's left
 
 ## Done
 - Competition checked: [COMPETITION.md](COMPETITION.md). Nothing does the whole job; the free, open-source slot is empty.
-- Private repo `EzraBuild/hush`, `main` protected (PRs only).
+- Repo `EzraBuild/hush` (public since 2026-12-24), `main` protected (PRs only).
 - v1 issues #1 to #14 under the `v1` milestone.
 - CI (build with warnings as errors, format check, unit tests) and `scripts/merge`.
 - Spike 1, detection: go. The privacy registry no longer updates on Windows 11 25H2, so Hush reads Core Audio sessions (mic) and the Media Foundation sensor monitor (camera) instead. Both are live, event-driven and name the app. [spikes/01-detection.md](spikes/01-detection.md)
@@ -28,6 +28,7 @@ Updated 21 December 2026. **v1 is built** (issues #1 to #14 closed). What's left
 - #35 Final review pass: a repeating event that can't be expanded no longer breaks the calendar (it threw an uncaught exception); protected processes on a reused PID are named afresh; a stale Settings warning clears. 226 unit tests.
 - #37 Protected processes (System, csrss, lsass…) are no longer counted as exited when naming, so a reused PID can't inherit an old app's name. 228 unit tests.
 - #39 Guided live check: `scripts/live-check.ps1` walks through each app's call and records what Hush saw from its log; Hush now logs each change between muted and live.
+- #43 The repo is public (Ezra's call, 2026-12-24); that also unblocked CI, which had stopped when the private repo's free Actions minutes ran out. #41 fixed a timing race in the installer smoke test.
 
 ## Not done
 - The live per-app test matrix in docs/TESTING.md: one real call each in Zoom, Teams, Meet, Discord, Slack and WhatsApp, with a second device as the other person.
@@ -43,5 +44,5 @@ Updated 21 December 2026. **v1 is built** (issues #1 to #14 closed). What's left
 
 ## What Ezra must do himself
 - Run the 10-minute check: `powershell -ExecutionPolicy Bypass -File scripts\live-check.ps1`, one real call each in Zoom, Teams, Meet (Chrome and Edge), Discord, a Slack huddle and WhatsApp, with a phone as the other person. It records the results in docs/live-check-results.md.
-- Decide when to make the repo public, publish v0.1.0, deploy the landing page and post the launch drafts (checklist in docs/launch/README.md). None of that has been done.
-- Updates come from GitHub Releases of EzraBuild/hush. While the repo is private, update checks fail quietly ("Couldn't check for updates"). To turn updates on: make the repo public and publish a release (vpk upload github, or attach the Releases/ files to a GitHub release). Both are your call.
+- Decide when to publish v0.1.0, deploy the landing page and post the launch drafts (checklist in docs/launch/README.md). None of that has been done. The repo is public (2026-12-24).
+- Updates come from GitHub Releases of EzraBuild/hush. Until a release is published, update checks find nothing. To turn updates on: publish a release (vpk upload github, or attach the Releases/ files to a GitHub release). Your call.
