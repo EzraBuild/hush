@@ -4,10 +4,10 @@ Nothing here has been posted. Posting is Ezra's call.
 
 ## Before anything goes out
 
-1. ~~Make the repo public~~ (done 2026-12-24) and publish v0.1.0 to GitHub Releases (the download link and auto-update depend on it).
+1. ~~Make the repo public and publish v0.1.0 to GitHub Releases~~ (done 2026-12-24).
 2. Run the 10-minute check in [../TESTING.md](../TESTING.md): one real call each in Zoom, Teams, Meet, Discord, Slack and WhatsApp. Every post below says the key works "in every app": that's true by design (Hush mutes the mic device), but confirm it before saying it in public.
 3. Record the GIF ([gif-plan.md](gif-plan.md)).
-4. Deploy the landing page (`site/`), or link the GitHub page instead.
+4. ~~Deploy the landing page~~ (done 2026-12-24): https://ezrabuild.github.io/hush/. Posts can link it next to the GitHub repo.
 5. Read each subreddit's current rules in its sidebar before posting (automated reads of Reddit were refused; what could be found is noted in each draft).
 
 ## Files

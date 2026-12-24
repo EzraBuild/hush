@@ -29,6 +29,7 @@ Updated 21 December 2026. **v1 is built** (issues #1 to #14 closed). What's left
 - #37 Protected processes (System, csrss, lsass…) are no longer counted as exited when naming, so a reused PID can't inherit an old app's name. 228 unit tests.
 - #39 Guided live check: `scripts/live-check.ps1` walks through each app's call and records what Hush saw from its log; Hush now logs each change between muted and live.
 - #43 The repo is public (Ezra's call, 2026-12-24); that also unblocked CI, which had stopped when the private repo's free Actions minutes ran out. #41 fixed a timing race in the installer smoke test.
+- v0.1.0 released on GitHub (https://github.com/EzraBuild/hush/releases/tag/v0.1.0): installer, portable zip, update package and feed; the download links serve the same bytes as the build. #45 The landing page is live at https://ezrabuild.github.io/hush/ (Pages workflow publishes site/ from main), checked at 1440, 1024 and 390 px with a clean console; Download goes straight to the installer; the Windows line says Windows 11 is tested and Windows 10 2004+ isn't yet.
 
 ## Not done
 - The live per-app test matrix in docs/TESTING.md: one real call each in Zoom, Teams, Meet, Discord, Slack and WhatsApp, with a second device as the other person.
@@ -44,5 +45,6 @@ Updated 21 December 2026. **v1 is built** (issues #1 to #14 closed). What's left
 
 ## What Ezra must do himself
 - Run the 10-minute check: `powershell -ExecutionPolicy Bypass -File scripts\live-check.ps1`, one real call each in Zoom, Teams, Meet (Chrome and Edge), Discord, a Slack huddle and WhatsApp, with a phone as the other person. It records the results in docs/live-check-results.md.
-- Decide when to publish v0.1.0, deploy the landing page and post the launch drafts (checklist in docs/launch/README.md). None of that has been done. The repo is public (2026-12-24).
-- Updates come from GitHub Releases of EzraBuild/hush. Until a release is published, update checks find nothing. To turn updates on: publish a release (vpk upload github, or attach the Releases/ files to a GitHub release). Your call.
+- Decide when to post the launch drafts (docs/launch/). Before posting: run the live check (the posts say the key works in every app), record the GIF, and read each subreddit's rules. Posting needs your accounts. The repo is public, v0.1.0 is released and the site is live (2026-12-24).
+- Code signing: the installer is unsigned, so SmartScreen warns on first run (the release notes and README say how to get past it). A code-signing certificate costs money; your call.
+- Updates come from GitHub Releases of EzraBuild/hush. To ship an update: `scripts/package.ps1 -Version 0.1.1 -Output out/release-0.1.1`, then `gh release create v0.1.1` with Hush-win-Setup.exe, Hush-win-Portable.zip, the -full.nupkg, releases.win.json and RELEASES from that folder. Installed copies pick it up within a few hours.
