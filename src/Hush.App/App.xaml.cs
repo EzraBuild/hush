@@ -288,6 +288,11 @@ public partial class App : Application
 
         // Feedback on every real change between live and muted (not on the first reading at startup).
         var changed = _lastStatus is not null && _lastStatus != view.Status && view.Status != MicStatus.NoMic && _lastStatus != MicStatus.NoMic;
+        if (_lastStatus != view.Status)
+        {
+            Log.Info($"Mic: {view.Status}"); // read by scripts/live-check.ps1
+        }
+
         _lastStatus = view.Status;
         if (changed)
         {
