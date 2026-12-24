@@ -29,10 +29,11 @@ Wait-For "Hush 0.1.0 running from the install folder" { Get-Process Hush -ErrorA
 if ((Version-Of $exe) -ne "0.1.0") { Fail "installed version is $(Version-Of $exe), expected 0.1.0" }
 Wait-For "log says Hush started" { (Test-Path $log) -and (Select-String -Path $log -Pattern "Hush 0.1.0 starting" -Quiet) }
 
-# 2. Publish 0.1.1 into the same feed; the running Hush finds and downloads it.
-& (Join-Path $PSScriptRoot "package.ps1") -Version 0.1.1 -Output $feed
+# 2. Quit 0.1.0 first, then publish 0.1.1 into the same feed, then start 0.1.0 again: it finds and downloads it.
+#    (Publishing while 0.1.0 runs raced its own first check, which then got cut off by the quit.)
 & $exe --quit
 Wait-For "0.1.0 quit" { -not (Get-Process Hush -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) }
+& (Join-Path $PSScriptRoot "package.ps1") -Version 0.1.1 -Output $feed
 Start-Process $exe
 Wait-For "update 0.1.1 downloaded" { Select-String -Path $log -Pattern "Update 0.1.1 downloaded" -Quiet } 90
 
