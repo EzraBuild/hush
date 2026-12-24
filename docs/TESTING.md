@@ -101,6 +101,8 @@ Overall `Hush.Core` line coverage is 56.9%: the rest is Windows interop (Core Au
 
 Needs: the installed Hush, a second device (phone) to join each call as the "other person", headphones on the phone so the PC mic doesn't hear it.
 
+**Easiest:** run `powershell -ExecutionPolicy Bypass -File scripts\live-check.ps1` (or `-Apps Teams,Discord` for some). It walks you through steps 1–5 and 7 for each app, reads what Hush saw from its log (name, bar, mute, unmute, re-mute, clearing), asks only "does your phone hear you?" and "can you see the bar in the share?", and saves the results to `docs/live-check-results.md`. Tell Claude when it's done and the table above gets updated from it.
+
 For each of Zoom, Teams, Meet in Chrome, Meet in Edge, Discord, a Slack huddle and a WhatsApp call:
 
 1. Join a call from the PC and from the phone.

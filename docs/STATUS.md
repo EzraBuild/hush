@@ -27,6 +27,7 @@ Updated 21 December 2026. **v1 is built** (issues #1 to #14 closed). What's left
 - #33 Second review: six problems in the first review's fixes fixed (moved/cancelled meeting instances, names of just-exited apps, never unmuting a mic you muted yourself, Remove-calendar race, stale restore state, fallback key no longer saved). Chrome detection verified live. 223 unit tests.
 - #35 Final review pass: a repeating event that can't be expanded no longer breaks the calendar (it threw an uncaught exception); protected processes on a reused PID are named afresh; a stale Settings warning clears. 226 unit tests.
 - #37 Protected processes (System, csrss, lsass…) are no longer counted as exited when naming, so a reused PID can't inherit an old app's name. 228 unit tests.
+- #39 Guided live check: `scripts/live-check.ps1` walks through each app's call and records what Hush saw from its log; Hush now logs each change between muted and live.
 
 ## Not done
 - The live per-app test matrix in docs/TESTING.md: one real call each in Zoom, Teams, Meet, Discord, Slack and WhatsApp, with a second device as the other person.
@@ -41,6 +42,6 @@ Updated 21 December 2026. **v1 is built** (issues #1 to #14 closed). What's left
 - Private bytes are ~50 MB in a call (Task Manager memory ~23 MB). The budget is measured as Task Manager memory.
 
 ## What Ezra must do himself
-- Run the 10-minute check in docs/TESTING.md: one real call each in Zoom, Teams, Meet (Chrome and Edge), Discord, a Slack huddle and WhatsApp, with a phone as the other person.
+- Run the 10-minute check: `powershell -ExecutionPolicy Bypass -File scripts\live-check.ps1`, one real call each in Zoom, Teams, Meet (Chrome and Edge), Discord, a Slack huddle and WhatsApp, with a phone as the other person. It records the results in docs/live-check-results.md.
 - Decide when to make the repo public, publish v0.1.0, deploy the landing page and post the launch drafts (checklist in docs/launch/README.md). None of that has been done.
 - Updates come from GitHub Releases of EzraBuild/hush. While the repo is private, update checks fail quietly ("Couldn't check for updates"). To turn updates on: make the repo public and publish a release (vpk upload github, or attach the Releases/ files to a GitHub release). Both are your call.
