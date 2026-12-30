@@ -75,6 +75,9 @@ public static class FullscreenRule
     private static readonly HashSet<string> ShellClasses = new(StringComparer.Ordinal)
     {
         "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd",
+
+        // The Alt+Tab / Task View overlay covers the monitor while you switch windows (Windows 11, then Windows 10).
+        "XamlExplorerHostIslandWindow", "MultitaskingViewFrame",
     };
 
     /// <param name="notificationState">SHQueryUserNotificationState: 2 busy, 3 D3D fullscreen, 4 presentation mode.</param>

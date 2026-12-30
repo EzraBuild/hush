@@ -1,6 +1,6 @@
 # Status
 
-Updated 21 December 2026. **v1 is built** (issues #1 to #14 closed). What's left needs a real call or a decision from Ezra.
+Updated 30 December 2026. **v1 is built** (issues #1 to #14 closed). What's left needs a real call or a decision from Ezra.
 
 ## Done
 - Competition checked: [COMPETITION.md](COMPETITION.md). Nothing does the whole job; the free, open-source slot is empty.
@@ -30,6 +30,7 @@ Updated 21 December 2026. **v1 is built** (issues #1 to #14 closed). What's left
 - #39 Guided live check: `scripts/live-check.ps1` walks through each app's call and records what Hush saw from its log; Hush now logs each change between muted and live.
 - #43 The repo is public (Ezra's call, 2026-12-24); that also unblocked CI, which had stopped when the private repo's free Actions minutes ran out. #41 fixed a timing race in the installer smoke test.
 - v0.1.0 released on GitHub (https://github.com/EzraBuild/hush/releases/tag/v0.1.0): installer, portable zip, update package and feed; the download links serve the same bytes as the build. #45 The landing page is live at https://ezrabuild.github.io/hush/ (Pages workflow publishes site/ from main), checked at 1440, 1024 and 390 px with a clean console; Download goes straight to the installer; the Windows line says Windows 11 is tested and Windows 10 2004+ isn't yet.
+- #49 Found in real use (hush.log, 2026-12-24): the Alt+Tab / Task View overlay counted as a fullscreen app, so the bar blinked off for a second each time you switched windows mid-call. Fixed; 230 unit tests. The same log shows Telegram detected and named in real use, and a wired headset plugged in and out without trouble.
 
 ## Not done
 - The live per-app test matrix in docs/TESTING.md: one real call each in Zoom, Teams, Meet, Discord, Slack and WhatsApp, with a second device as the other person.
