@@ -6,7 +6,7 @@ How each result was obtained:
 
 - **Live**: run on this PC with real devices (see the spikes and PRs for logs).
 - **CI**: run on a clean GitHub Windows runner on every PR.
-- **Unit**: covered by `tests/Hush.Tests` (228 tests).
+- **Unit**: covered by `tests/Hush.Tests` (230 tests).
 - **Not yet**: needs a real call with another person or device. See "Ezra's 10-minute check" below.
 
 ## Meeting apps
@@ -22,6 +22,7 @@ Hush doesn't talk to any meeting app. It reads Windows' own audio sessions (mic)
 | Discord | Unit (named by `Discord.exe`, any version folder) · Not yet in a call | Not yet | Not yet | Not yet | Not yet | n/a (no documented key) |
 | Slack huddles | Live: package `com.tinyspeck.slackdesktop` → "Slack" · Not yet in a huddle | Not yet | Not yet | Not yet | Not yet | Not yet (Ctrl+Shift+Space) |
 | WhatsApp desktop | Live: package `5319275A.WhatsAppDesktop` → "WhatsApp" · Not yet in a call | Not yet | Not yet | Not yet | Not yet | n/a |
+| Telegram desktop | **Seen in real use** (2026-12-24): Telegram's mic → "Telegram", bar shown 0.17 s later, cleared 5 s after the mic closed | Not yet | Not yet | Not yet | Not yet | n/a |
 | Any other app (native, unpackaged) | **Live** (spike probe: shown 14 ms after it opened the mic) | n/a | **Live** (device meter 0 while muted) | **Live** (re-muted 0.4 to 6.4 ms after an outside unmute) | **Live** (GDI capture: 0 bar pixels) | n/a |
 
 Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture device (the same switch as Windows' Sound settings), so every app reading that mic gets silence. Spike 2 showed the device meter reads exactly 0 from the first sample after mute. What can't be shown on this laptop is a real voice reaching another person: its mic DSP cancels sound from the speakers, so a test tone can't stand in for a person.
@@ -35,7 +36,7 @@ Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture
 | Another app unmutes while you're muted | Re-muted in 0.4 to 6.4 ms, "Kept you muted" on the bar | Live |
 | Default mic changes mid-call | New default muted 2.4 to 2.8 ms after the event | Live (spike 2) |
 | Headset plugged in / Bluetooth reconnects | New mic muted 2.1 ms after it became active | Live (simulated by disabling and re-enabling a mic) |
-| Real Bluetooth profile switch | Not yet | EarPods weren't connected |
+| Real Bluetooth profile switch | Not yet | Seen in real use: a wired EarPods headset plugged in and out (watched mics 2 → 3 → 2, new default picked up, no errors), but not during a call and not Bluetooth |
 | A mic in use but unmuted while the default is muted | Shows LIVE | Unit |
 | Mute fails (device refuses) | Bar stays LIVE; the next press tries again | Unit |
 | Push-to-talk (Right Ctrl) | Muted at rest, live while held, muted on release | Live |
@@ -64,7 +65,7 @@ Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture
 | Sleep and resume | The rebuild Hush runs on wake, run mid-call on real devices: the call keeps its start time, every mic stays muted, a mic that comes back is muted too | Live (no-UI harness running the real services). A real sleep cycle: Not yet |
 | Audio service restart | Watchers rebuild on device changes and COM errors | Code path only |
 | Several monitors and DPI | Placement stored per monitor as fractions; snap math | Unit only (this PC has one 100% monitor) |
-| Fullscreen apps | Rule: Windows' busy/D3D/presentation state, or a non-maximized window covering the monitor | Unit + Live (Edge fullscreen seen; auto-hide taskbar not mistaken) |
+| Fullscreen apps | Rule: Windows' busy/D3D/presentation state, or a non-maximized window covering the monitor | Unit + Live (Edge fullscreen seen; auto-hide taskbar not mistaken). The Alt+Tab / Task View overlay was mistaken for fullscreen in real use; excluded in #49 (Unit) |
 | Second launch | Opens Settings; one instance | Live |
 | Settings file corrupt | Defaults, old file kept as settings.bad.json, notification | Unit |
 | lenso not installed / not running | No requests, nothing shown | Unit + Live (this PC) |
@@ -85,7 +86,7 @@ Why "mute silences the app" is likely to hold everywhere: Hush mutes the capture
 
 ## Unit tests
 
-228 tests (`dotnet test`). Line coverage of the logic the definition of done names:
+230 tests (`dotnet test`). Line coverage of the logic the definition of done names:
 
 | Area | Line coverage |
 | --- | --- |

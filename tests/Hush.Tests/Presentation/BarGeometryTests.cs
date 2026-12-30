@@ -86,6 +86,15 @@ public class FullscreenRuleTests
         Assert.False(FullscreenRule.IsFullscreen(5, Monitor, Monitor, false, cls, false));
     }
 
+    // Seen in real use: switching windows hid the bar for a second (issue #49).
+    [Theory]
+    [InlineData("XamlExplorerHostIslandWindow")] // Windows 11
+    [InlineData("MultitaskingViewFrame")] // Windows 10
+    public void Alt_tab_and_task_view_are_not(string cls)
+    {
+        Assert.False(FullscreenRule.IsFullscreen(5, Monitor, Monitor, false, cls, false));
+    }
+
     [Fact]
     public void Hush_itself_is_not_and_a_normal_window_is_not()
     {
